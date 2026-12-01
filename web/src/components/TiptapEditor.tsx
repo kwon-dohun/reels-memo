@@ -582,10 +582,10 @@ export function TiptapEditor({
           <div className="flex items-center justify-between gap-2 py-2 border-y border-[#F1EFEA]">
             <span className="text-xs text-[#6E6A61] truncate">
               {selectionMode === "range"
-                ? "선택한 문장을 보낼 준비가 되었습니다"
+                ? "선택 문장 준비됨"
                 : selectionMode === "cursor"
-                  ? "현재 줄을 할 일에 추가할 수 있습니다"
-                  : "문장을 탭하거나 드래그해 할 일에 추가하세요"}
+                  ? "현재 줄 선택됨"
+                  : "문장 탭 또는 드래그"}
             </span>
             <button
               type="button"
