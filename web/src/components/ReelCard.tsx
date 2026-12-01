@@ -103,11 +103,11 @@ export function ReelCard({
   return (
     <Link
       href={`/reels/${reel.id}`}
-      className="block bg-white border border-[#E6E2D8] hover:border-[#C9C3B5] active:scale-[0.99] rounded-xl p-4 transition-all duration-150"
+      className="block bg-white border border-[#E6E2D8] hover:border-[#C9C3B5] active:scale-[0.99] rounded-xl px-3.5 py-2.5 transition-all duration-150"
     >
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-[#F1EFEA] text-[#3B3832] border border-[#E6E2D8]">
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <div className="flex items-center gap-1.5">
+          <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-[#F1EFEA] text-[#3B3832] border border-[#E6E2D8]">
             {reel.category}
           </span>
           {reel.is_pinned && (
@@ -116,11 +116,11 @@ export function ReelCard({
             </span>
           )}
           {reel.platform === "manual" && (
-            <span className="text-[11px] font-mono text-[#6E6A61]">메모</span>
+            <span className="text-[10px] font-mono text-[#6E6A61]">메모</span>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-mono text-[#6E6A61]">
+        <div className="flex items-center gap-1">
+          <span className="text-[11px] font-mono text-[#6E6A61] mr-0.5">
             {dateLabel}
           </span>
           {onTogglePin && (
@@ -166,22 +166,22 @@ export function ReelCard({
         </div>
       </div>
 
-      <h2 className="text-[15px] font-semibold text-[#1C1B18] leading-snug line-clamp-1">
+      <h2 className="text-[14.5px] font-semibold text-[#1C1B18] leading-snug line-clamp-1">
         {reel.title || "제목 없는 메모"}
       </h2>
 
       {reel.one_liner && (
-        <p className="text-xs text-[#57534A] mt-1 line-clamp-2 leading-relaxed">
+        <p className="text-xs text-[#57534A] mt-0.5 line-clamp-1">
           {reel.one_liner}
         </p>
       )}
 
       {reel.tags && reel.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mt-2.5">
-          {reel.tags.slice(0, 4).map((tag) => (
+        <div className="flex items-center gap-2 mt-1.5 overflow-hidden">
+          {reel.tags.slice(0, 3).map((tag) => (
             <span
               key={tag}
-              className="text-[11px] font-mono text-[#6E6A61]"
+              className="text-[11px] font-mono text-[#7C776D] truncate"
             >
               #{tag}
             </span>

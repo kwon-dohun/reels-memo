@@ -395,7 +395,7 @@ export function HomeFeedClient({
             </p>
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {displayedReels.map((reel) => (
               <ReelCard
                 key={reel.id}
