@@ -14,6 +14,20 @@ export default function LoginPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  async function handleOAuth(provider: "google" | "kakao") {
+    setError(null);
+    const supabase = createClient();
+    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (oauthErr) {
+      setError(oauthErr.message);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -67,6 +81,33 @@ export default function LoginPage() {
             <p className="text-xs text-[#6E6A61]">
               릴스를 내 AI 마크다운 메모장으로
             </p>
+          </div>
+        </div>
+
+        {/* 소셜 로그인 */}
+        <div className="space-y-2 mb-4">
+          <button
+            type="button"
+            onClick={() => void handleOAuth("google")}
+            className="w-full py-2.5 px-3 text-sm font-medium rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#F8F7F4] text-[#1C1B18] transition-colors cursor-pointer"
+          >
+            Google로 계속하기
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleOAuth("kakao")}
+            className="w-full py-2.5 px-3 text-sm font-medium rounded-lg bg-[#FEE500] hover:bg-[#F5DC00] text-[#191919] transition-colors cursor-pointer"
+          >
+            카카오로 계속하기
+          </button>
+        </div>
+
+        <div className="relative my-4">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-[#E6E2D8]" />
+          </div>
+          <div className="relative flex justify-center text-[11px] uppercase">
+            <span className="bg-white px-2 text-[#6E6A61]">또는 이메일</span>
           </div>
         </div>
 

@@ -31,6 +31,10 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  if (pathname.startsWith("/auth/")) {
+    return supabaseResponse;
+  }
+
   if (!user && pathname !== "/login") {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
