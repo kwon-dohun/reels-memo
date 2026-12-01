@@ -60,6 +60,19 @@ export function HomeFeedClient({
     return () => clearInterval(interval);
   }, [hasActiveJobs, refreshReels]);
 
+  // 인스타 단축어 실행 후 앱으로 돌아왔을 때 목록 자동 갱신
+  useEffect(() => {
+    function handleVisibility() {
+      if (document.visibilityState === "visible") {
+        void refreshReels();
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [refreshReels]);
+
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     const q = searchQuery.trim();
