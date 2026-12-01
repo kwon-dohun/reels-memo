@@ -17,6 +17,7 @@ export function SettingsClient({
   const router = useRouter();
   const [ingestKey, setIngestKey] = useState(initialIngestKey);
   const [copied, setCopied] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [rotating, setRotating] = useState(false);
 
   async function handleCopy() {
@@ -55,7 +56,19 @@ export function SettingsClient({
   }
 
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://your-app.vercel.app";
+    typeof window !== "undefined" ? window.location.origin : "https://reels-memo.vercel.app";
+
+  const shortcutPrompt = `공유 시트에서 URL만 입력으로 받아서, 다음 순서대로 실행되는 단축어를 만들어줘.
+1. "URL 콘텐츠 가져오기" 동작으로 ${origin}/api/ingest 에 요청을 보내는데, 메소드는 POST로 설정해줘.
+2. 헤더에는 키 이름을 X-Ingest-Key 로 하고 값은 내 개인 키를 넣을 수 있게 만들어줘.
+3. 본문 요청은 JSON 형식으로 설정하고, 텍스트 필드 하나를 추가해서 키 이름은 url, 값은 공유 시트에서 받은 "단축어 입력" 변수를 넣어줘.
+4. 마지막으로 "알림 보기" 동작을 추가해서 "릴스메모 저장 시작됨"이라고 띄워줘.`;
+
+  async function handleCopyPrompt() {
+    await navigator.clipboard.writeText(shortcutPrompt);
+    setCopiedPrompt(true);
+    setTimeout(() => setCopiedPrompt(false), 2000);
+  }
 
   return (
     <div className="space-y-4">
@@ -118,20 +131,47 @@ export function SettingsClient({
           </button>
         </div>
 
-        <div className="bg-[#F8F7F4] border border-[#E6E2D8] rounded-xl p-4 space-y-2 text-xs text-[#3B3832]">
-          <p className="font-semibold text-[#1C1B18]">iOS 단축어 설정 방법</p>
-          <ol className="list-decimal pl-4 space-y-1 leading-relaxed">
-            <li>단축어 앱 → 새 단축어 생성 → &ldquo;공유 시트에 표시&rdquo; 켜기 (입력: URL)</li>
+        <div className="bg-[#F8F7F4] border border-[#E6E2D8] rounded-xl p-4 space-y-3 text-xs text-[#3B3832]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold text-[#1C1B18]">
+              iOS 단축어 설정 (Apple Intelligence)
+            </p>
+            <button
+              type="button"
+              onClick={handleCopyPrompt}
+              className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] inline-flex items-center gap-1 cursor-pointer"
+            >
+              {copiedPrompt ? (
+                <>
+                  <Check className="w-3 h-3" />
+                  프롬프트 복사됨
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  프롬프트 복사
+                </>
+              )}
+            </button>
+          </div>
+          <ol className="list-decimal pl-4 space-y-1.5 leading-relaxed">
             <li>
-              <strong>URL 콘텐츠 가져오기</strong> 동작 추가:
-              <ul className="list-disc pl-4 mt-1 font-mono text-[11px] text-[#57534A]">
-                <li>URL: {origin}/api/ingest</li>
-                <li>메소드: POST</li>
-                <li>헤더 키: X-Ingest-Key / 값: 위 키 값</li>
-                <li>본문 요청(JSON): 키 url / 값: [단축어 입력]</li>
+              단축어 앱 → <strong>+</strong> → 하단 <strong>단축어 설명</strong>에 위 복사한 프롬프트 붙여넣고 실행
+            </li>
+            <li>
+              생성된 단축어에서 <strong>3가지만</strong> 마무리:
+              <ul className="list-disc pl-4 mt-1 text-[11px] text-[#57534A] space-y-0.5">
+                <li>
+                  <code className="font-mono">X-Ingest-Key</code> 오른쪽 <strong>매번 묻기</strong>를 지우고 위 개인 키 붙여넣기
+                </li>
+                <li>
+                  맨 위 <strong>앱 및 18개</strong> → <strong>지우기</strong> → <strong>URL</strong>만 체크
+                </li>
+                <li>
+                  맨 아래 <strong>(i)</strong> → <strong>공유 시트에 표시</strong> 켜기
+                </li>
               </ul>
             </li>
-            <li>마지막에 &ldquo;알림 보기&rdquo;(&ldquo;릴스메모 저장 시작됨&rdquo;) 추가</li>
           </ol>
         </div>
       </section>
