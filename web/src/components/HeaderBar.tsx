@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { CheckSquare, Film, Settings } from "lucide-react";
 
-export function HeaderBar({ rightSlot }: { rightSlot?: React.ReactNode }) {
-  const pathname = usePathname();
-  const isTodoPage = pathname === "/todo";
-
+export function HeaderBar({
+  rightSlot,
+  hideTodoButton = false,
+}: {
+  rightSlot?: React.ReactNode;
+  hideTodoButton?: boolean;
+}) {
   return (
     <header className="sticky top-0 z-30 bg-[#F8F7F4]/80 backdrop-blur-md border-b border-[#E6E2D8]">
       <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
@@ -22,7 +24,7 @@ export function HeaderBar({ rightSlot }: { rightSlot?: React.ReactNode }) {
 
         <div className="flex items-center gap-1.5">
           {rightSlot}
-          {!isTodoPage && (
+          {!hideTodoButton && (
             <Link
               href="/todo"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] text-[#1F4E46] hover:bg-[#EDEAE2] transition-colors"

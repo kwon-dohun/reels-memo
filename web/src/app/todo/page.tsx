@@ -55,6 +55,7 @@ export default function TodoPage() {
   return (
     <div className="min-h-screen pb-16">
       <HeaderBar
+        hideTodoButton
         rightSlot={
           <Link
             href="/"
