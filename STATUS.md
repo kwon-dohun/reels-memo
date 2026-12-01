@@ -16,8 +16,9 @@
 - [x] RLS 권한 격리(IDOR) 및 `rotate_ingest_key()` 동작 확인
 
 ### Phase 2: Oracle Worker (`worker/`) 배포 및 검증
-- [ ] Oracle VM에 `worker/` 배포 (`.env` 작성 후 `docker build` & `docker run --restart unless-stopped`)
-- [ ] `curl` 검증: `/health`, 무인증 `/process` 401 차단, 실제 릴스 URL 1건 End-to-End 처리 확인
+- [x] Oracle VM에 `worker/` 배포 (`.env` 작성 후 `docker build` & `docker run --restart unless-stopped`)
+- [x] `curl` 검증: `/health` (200), 무인증 `/process` 401 차단 확인
+- [ ] 실제 릴스 URL 1건 End-to-End 처리 확인
 
 ### Phase 3: Next.js 백엔드 API & 메모장 UI (`web/`) 구현
 - [x] Next.js App Router 프로젝트 초기화 및 Supabase SSR Auth 연동
