@@ -550,20 +550,22 @@ export function TiptapEditor({
 
       {/* 메모 본문 카드 */}
       <div className="bg-white border border-[#E6E2D8] rounded-2xl p-5 sm:p-6 space-y-4">
-        <input
-          type="text"
+        <textarea
+          rows={1}
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
+            e.target.style.height = "auto";
+            e.target.style.height = `${e.target.scrollHeight}px`;
             dirtyRef.current = true;
             setSaveState("dirty");
           }}
           placeholder="메모 제목"
-          className="w-full text-xl font-bold text-[#1C1B18] placeholder:text-[#A8A295] focus:outline-none"
+          className="w-full text-xl font-bold text-[#1C1B18] placeholder:text-[#A8A295] focus:outline-none resize-none overflow-hidden leading-snug"
         />
 
-        <input
-          type="text"
+        <textarea
+          rows={2}
           value={oneLiner}
           onChange={(e) => {
             setOneLiner(e.target.value);
@@ -571,7 +573,7 @@ export function TiptapEditor({
             setSaveState("dirty");
           }}
           placeholder="한 줄 요약..."
-          className="w-full text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-3"
+          className="w-full text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-2 resize-none leading-relaxed"
         />
 
         {/* 핵심 포인트 (AI 추출 요약) */}
@@ -590,7 +592,7 @@ export function TiptapEditor({
 
         {/* Tiptap 툴바 */}
         {editor && (
-          <div className="flex flex-wrap items-center gap-1 py-1.5 border-y border-[#F1EFEA]">
+          <div className="flex items-center gap-0.5 py-1.5 border-y border-[#F1EFEA] overflow-x-auto no-scrollbar">
             <ToolbarBtn
               active={editor.isActive("heading", { level: 2 })}
               onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
@@ -646,10 +648,10 @@ export function TiptapEditor({
                 onClick={handleSendToTodo}
                 disabled={sendingTodo}
                 title="드래그한 문장 또는 현재 줄을 내 할 일에 추가"
-                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8] hover:bg-[#DFECE8] cursor-pointer disabled:opacity-50"
+                className="ml-auto shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8] hover:bg-[#DFECE8] active:scale-[0.97] cursor-pointer disabled:opacity-50"
               >
                 <ListPlus className="w-3.5 h-3.5" />
-                {sendingTodo ? "추가 중..." : "+ 할 일에 추가"}
+                {sendingTodo ? "추가 중" : "할 일"}
               </button>
             )}
           </div>

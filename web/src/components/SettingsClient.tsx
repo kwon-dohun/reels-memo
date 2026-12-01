@@ -123,12 +123,12 @@ export function SettingsClient({
           <ol className="list-decimal pl-4 space-y-1 leading-relaxed">
             <li>단축어 앱 → 새 단축어 생성 → &ldquo;공유 시트에 표시&rdquo; 켜기 (입력: URL)</li>
             <li>
-              <strong>URL 내용 가져오기</strong> 동작 추가:
+              <strong>URL 콘텐츠 가져오기</strong> 동작 추가:
               <ul className="list-disc pl-4 mt-1 font-mono text-[11px] text-[#57534A]">
                 <li>URL: {origin}/api/ingest</li>
-                <li>방법: POST</li>
-                <li>헤더: X-Ingest-Key = 위 키 값</li>
-                <li>요청 본문(JSON): {`{"url": "[단축어 입력]"}`}</li>
+                <li>메소드: POST</li>
+                <li>헤더 키: X-Ingest-Key / 값: 위 키 값</li>
+                <li>본문 요청(JSON): 키 url / 값: [단축어 입력]</li>
               </ul>
             </li>
             <li>마지막에 &ldquo;알림 보기&rdquo;(&ldquo;릴스메모 저장 시작됨&rdquo;) 추가</li>
