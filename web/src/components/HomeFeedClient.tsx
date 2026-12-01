@@ -21,6 +21,14 @@ export function HomeFeedClient({
 }: HomeFeedClientProps) {
   const [reels, setReels] = useState<Reel[]>(initialReels);
   const [categories, setCategories] = useState<string[]>(initialCategories);
+
+  useEffect(() => {
+    setReels(initialReels);
+  }, [initialReels]);
+
+  useEffect(() => {
+    setCategories(initialCategories);
+  }, [initialCategories]);
   const [filter, setFilter] = useState<FilterKey>("전체");
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);

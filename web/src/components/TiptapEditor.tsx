@@ -320,8 +320,7 @@ export function TiptapEditor({
       } catch {
         // ignore
       }
-      router.push("/");
-      router.refresh();
+      window.location.assign("/");
     }
   }
 
