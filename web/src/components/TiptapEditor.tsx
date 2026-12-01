@@ -146,7 +146,7 @@ export function TiptapEditor({
       (initialReel.content_md?.trim()
         ? initialReel.content_md
         : isTodoMode
-          ? "- [ ] "
+          ? '<ul data-type="taskList"><li data-checked="false"><p></p></li></ul>'
           : ""),
     onUpdate: ({ editor: ed }) => {
       const md = getMarkdownFromEditor(ed);
@@ -563,17 +563,19 @@ export function TiptapEditor({
           className="w-full text-xl font-bold text-[#1C1B18] placeholder:text-[#A8A295] focus:outline-none resize-none overflow-hidden leading-snug"
         />
 
-        <textarea
-          rows={2}
-          value={oneLiner}
-          onChange={(e) => {
-            setOneLiner(e.target.value);
-            dirtyRef.current = true;
-            setSaveState("dirty");
-          }}
-          placeholder="한 줄 요약..."
-          className="w-full text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-2 resize-none leading-relaxed"
-        />
+        {!isTodoMode && (
+          <textarea
+            rows={2}
+            value={oneLiner}
+            onChange={(e) => {
+              setOneLiner(e.target.value);
+              dirtyRef.current = true;
+              setSaveState("dirty");
+            }}
+            placeholder="한 줄 요약..."
+            className="w-full text-base sm:text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-2 resize-none leading-relaxed"
+          />
+        )}
 
         {/* 에디터 상단 바: 릴스 메모는 직관적인 할 일 전송 바, 빈 메모/할 일은 서식 툴바 */}
         {editor && !isTodoMode && Boolean(reel.source_url) && (
@@ -687,7 +689,7 @@ export function TiptapEditor({
         <div className="relative">
           {isTodoMode &&
             contentMd.replace(/^[-*]\s*\[[ xX]\]\s*/gm, "").trim() === "" && (
-              <span className="pointer-events-none absolute left-6 top-0 text-[15px] leading-[1.75] text-[#A8A295]">
+              <span className="pointer-events-none absolute left-7 top-0 text-base leading-[1.7] text-[#A8A295]">
                 할 일을 직접 입력해 보세요
               </span>
             )}

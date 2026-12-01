@@ -43,8 +43,8 @@ body {
 .tiptap {
   outline: none;
   min-height: 240px;
-  line-height: 1.75;
-  font-size: 0.96875rem;
+  line-height: 1.7;
+  font-size: 1rem;
   color: #1C1B18;
 }
 
