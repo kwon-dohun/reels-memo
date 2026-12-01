@@ -1,0 +1,26 @@
+# STATUS.md — 현재 진행 상태 및 체크리스트
+
+## 완료된 항목
+- [x] 제품 기획 및 방향 확정 (`릴스메모`: 1탭 릴스 수집 → 편집 가능한 AI 마크다운 메모장)
+- [x] 브랜드/디자인 레퍼런스 확정 (웜 에디토리얼 미니멀리즘, Stitch 시안 2종 확보)
+- [x] Oracle Cloud Always Free ARM VM (`reels-worker`) 생성, 방화벽 `7860/TCP` 개방, Docker 설치 완료
+- [x] DB 스키마(`supabase/schema.sql`) 및 4대 핵심 알고리즘 설계 확정
+- [x] `worker/` 프로덕션 코드 작성 완료 (`main.py`, `Dockerfile`, `requirements.txt`, `.env.example`)
+
+## 다음 실행 단계 (우선순위 순)
+
+### Phase 1: Supabase 프로젝트 구축
+- [ ] Supabase 프로젝트 생성 및 `supabase/schema.sql` 적용
+- [ ] Auth 설정 (이메일/비밀번호 또는 Google 로그인) 및 테스트 계정 생성
+- [ ] RLS 권한 격리(IDOR) 및 `rotate_ingest_key()` 동작 확인
+
+### Phase 2: Oracle Worker (`worker/`) 배포 및 검증
+- [ ] Oracle VM에 `worker/` 배포 (`.env` 작성 후 `docker build` & `docker run --restart unless-stopped`)
+- [ ] `curl` 검증: `/health`, 무인증 `/process` 401 차단, 실제 릴스 URL 1건 End-to-End 처리 확인
+
+### Phase 3: Next.js 백엔드 API & 메모장 UI (`web/`) 구현
+- [ ] Next.js App Router 프로젝트 초기화 및 Supabase SSR Auth 연동
+- [ ] API Route 구현: `POST /api/ingest` (URL 정규화, 30건/24h 제한, 워커 202 await), `POST /api/reels/[id]/retry`, `POST /api/search` (임베딩 생성 + `search_reels_hybrid` RPC)
+- [ ] 핵심 3화면 구현: 홈(피드/하이브리드 검색/카테고리 칩/하단 URL 바), 상세(Tiptap 편집기 + 800ms 자동저장 + 낙관적 락 + 노션용 복사 + 관련 메모 3개), 설정(`ingest_key` 복사/재발급 + iOS 단축어 가이드)
+- [ ] PWA 매니페스트 적용 및 Vercel 배포
+- [ ] iOS 단축어 템플릿 제작 및 친구 3명 온보딩 테스트

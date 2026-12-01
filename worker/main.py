@@ -1,0 +1,449 @@
+import asyncio
+import glob
+import json
+import logging
+import math
+import os
+import subprocess
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+from dotenv import load_dotenv
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+from google import genai
+from google.genai import types
+from pydantic import BaseModel, Field
+from supabase import Client, create_client
+import yt_dlp
+
+load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("reels-worker")
+
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+WORKER_SECRET = os.environ["WORKER_SECRET"]
+
+COOKIES_PATH = "/app/secrets/cookies.txt"
+MAX_DURATION_SEC = 180
+MAX_FILESIZE_BYTES = 50 * 1024 * 1024  # 50MB
+ZOMBIE_TIMEOUT_MINUTES = 5
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+worker_semaphore = asyncio.Semaphore(2)
+
+
+class WorkerError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class ProcessRequest(BaseModel):
+    reel_id: str
+
+
+class ExtractedEntities(BaseModel):
+    tools_or_brands: list[str] = Field(
+        default_factory=list,
+        description="영상/캡션에 직접 등장한 앱, 툴, 브랜드, 단축키 원문",
+    )
+    places: list[str] = Field(
+        default_factory=list,
+        description="정확한 상호명, 지역명, 주소",
+    )
+    numbers_and_ratios: list[str] = Field(
+        default_factory=list,
+        description="계량, 시간, 가격, 비율, 명령어 등 구체적 수치 원문",
+    )
+
+
+class ReelAnalysis(BaseModel):
+    # 1단계: 정보 밀도 먼저 판별
+    info_density: Literal["high", "medium", "low_or_meme"] = Field(
+        description="실용 정보 밀도. 단순 브이로그·밈·감성 영상이면 반드시 low_or_meme"
+    )
+    # 2단계: 본문 작성 전 핵심 고유명사·수치를 먼저 추출해 고정 (Chain-of-Extraction)
+    entities: ExtractedEntities
+    # 3단계: 위 엔티티를 누락 없이 반영해 노트 생성
+    title: str = Field(
+        description="어그로나 해시태그를 제거하고 핵심 주제가 드러나게 다시 쓴 명확한 한국어 제목"
+    )
+    category: Literal["개발", "진로", "취미", "여행", "레시피", "가볼만한곳", "기타"] = Field(
+        description="영상 내용에 가장 적합한 단일 카테고리"
+    )
+    one_liner: str = Field(
+        description="목록 카드에서 바로 파악할 수 있는 1문장 핵심 요약 (50자 내외)"
+    )
+    key_points: list[str] = Field(
+        description="영상을 다시 보지 않고도 핵심을 파악할 수 있는 3~5개의 간결한 요약 포인트"
+    )
+    content_md: str = Field(
+        description=(
+            "Tiptap/Notion에 바로 붙여넣어 편집할 수 있는 깔끔한 마크다운 본문. "
+            "entities의 수치·고유명사를 임의로 뭉뚱그리지 말 것. "
+            "개발(핵심 개념/툴·명령어/적용법), 진로(핵심 인사이트/체크리스트), "
+            "레시피(재료 및 계량/조리 순서), 가볼만한곳(상호명/지역·위치 특징/방문 팁), "
+            "여행(추천 동선·스팟/예약·이동 팁), 취미(요약 가이드/추천 루틴·아이템) 형식 권장."
+        )
+    )
+    tags: list[str] = Field(
+        description="검색 및 필터링에 유용한 핵심 키워드 3~5개 (# 기호 제외)"
+    )
+    transcript: str = Field(
+        description="영상 내 음성 발화 및 화면에 표시된 주요 자막 텍스트 전체 정리"
+    )
+
+
+SYSTEM_PROMPT = """
+너는 숏폼 영상(인스타그램 릴스, 유튜브 쇼츠)에서 실용적인 정보를 추출해 편집 가능한 개인 마크다운 메모로 정리하는 전문 에디터다.
+사용자가 30초~1분짜리 영상을 다시 재생하지 않고도 텍스트만으로 모든 핵심 정보와 실행 방법을 바로 확인할 수 있도록 정리하라.
+
+필수 가드레일:
+1. 멀티모달 충돌 해소: 고유명사, 영문 툴/브랜드명, 명령어, 수치 표기는 음성/TTS 발음보다 화면 자막과 원본 캡션을 최우선으로 신뢰한다.
+2. 정보 없음(low_or_meme) 처리: 단순 밈, 감성 브이로그, 개그 등 실용 정보가 없는 영상은 억지로 교훈이나 체크리스트를 지어내지 말고, info_density를 "low_or_meme"으로 지정한 뒤 content_md에 1~2줄 상황 설명만 간결히 남긴다.
+3. 비추론(No-Interpolation) 원칙: 영상과 캡션 모두에 없는 재료 계량, 영업시간, 가격, 링크는 절대 일반 상식으로 보충하지 말고 필요 시 "영상 내 미언급"으로 처리한다.
+4. 광고성 멘트, 팔로우/좋아요 유도, 불필요한 감탄사는 제거하고 실질적인 정보만 남긴다.
+5. 카테고리 기준:
+   - 개발: 코딩 팁, AI 툴, 단축어, 생산성 워크플로우
+   - 진로: 취업, 자소서, 포트폴리오, 면접, 커리어 인사이트
+   - 취미: 운동 루틴, 음악, 독서, 패션, 라이프스타일
+   - 여행: 국내외 코스, 숙소, 항공·교통 팁
+   - 레시피: 요리 재료, 계량, 조리 과정
+   - 가볼만한곳: 특정 식당, 카페, 팝업스토어, 전시 공간
+   - 기타: 위 6개에 속하지 않는 일반 정보
+6. 모든 결과는 자연스럽고 간결한 한국어로 작성한다.
+"""
+
+
+def recover_zombie_jobs() -> None:
+    """컨테이너 재시작 시 5분 이상 processing 상태에 머문 좀비 작업 복구."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=ZOMBIE_TIMEOUT_MINUTES)).isoformat()
+    try:
+        res = (
+            supabase.table("reels")
+            .update(
+                {
+                    "status": "failed",
+                    "error_code": "WORKER_INTERRUPTED",
+                    "error_message": "워커 재시작으로 인해 중단되었습니다. 재시도해 주세요.",
+                }
+            )
+            .eq("status", "processing")
+            .lt("processing_started_at", cutoff)
+            .execute()
+        )
+        recovered = len(res.data) if res.data else 0
+        if recovered > 0:
+            logger.warning("Recovered %d zombie processing jobs.", recovered)
+    except Exception as e:
+        logger.error("Failed to recover zombie jobs: %s", e)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await asyncio.to_thread(recover_zombie_jobs)
+    yield
+
+
+app = FastAPI(title="ReelsMemo Worker", lifespan=lifespan)
+
+
+def _base_ydl_opts() -> dict:
+    opts: dict = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+    }
+    if os.path.isfile(COOKIES_PATH):
+        opts["cookiefile"] = COOKIES_PATH
+    return opts
+
+
+def _classify_download_error(err_msg: str) -> WorkerError:
+    lower = err_msg.lower()
+    if any(k in lower for k in ("login required", "cookies", "private", "sign in", "401", "403")):
+        return WorkerError("LOGIN_REQUIRED", f"비공개 계정이거나 로그인이 필요한 영상입니다: {err_msg[:300]}")
+    if any(k in lower for k in ("unsupported url", "not a valid url")):
+        return WorkerError("INVALID_URL", f"지원하지 않는 URL 형식입니다: {err_msg[:300]}")
+    return WorkerError("DOWNLOAD_FAILED", f"영상 다운로드 실패: {err_msg[:300]}")
+
+
+def download_and_compress_video(url: str, reel_id: str) -> dict:
+    """1) 메타데이터 선조회(180s/50MB 가드) -> 2) <=720p 다운로드 -> 3) ffmpeg 480p 1fps 압축."""
+    # Step 1: 메타데이터 선조회
+    probe_opts = _base_ydl_opts()
+    try:
+        with yt_dlp.YoutubeDL(probe_opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except Exception as e:
+        raise _classify_download_error(str(e)) from e
+
+    if not info:
+        raise WorkerError("DOWNLOAD_FAILED", "영상 메타데이터를 가져오지 못했습니다.")
+
+    duration = int(info.get("duration") or 0)
+    filesize = info.get("filesize") or info.get("filesize_approx") or 0
+
+    if duration > MAX_DURATION_SEC:
+        raise WorkerError(
+            "MEDIA_TOO_LARGE",
+            f"영상 길이({duration}초)가 제한({MAX_DURATION_SEC}초)을 초과했습니다.",
+        )
+    if filesize and filesize > MAX_FILESIZE_BYTES:
+        raise WorkerError(
+            "MEDIA_TOO_LARGE",
+            f"영상 용량({filesize // (1024 * 1024)}MB)이 제한(50MB)을 초과했습니다.",
+        )
+
+    # Step 2: <=720p 우선 다운로드
+    raw_template = f"/tmp/{reel_id}_raw.%(ext)s"
+    dl_opts = {
+        **_base_ydl_opts(),
+        "outtmpl": raw_template,
+        "format": (
+            "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/"
+            "best[height<=720][ext=mp4]/"
+            "bestvideo[height<=720]+bestaudio/"
+            "best[ext=mp4]/best"
+        ),
+        "merge_output_format": "mp4",
+        "max_filesize": MAX_FILESIZE_BYTES,
+    }
+
+    try:
+        with yt_dlp.YoutubeDL(dl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+    except Exception as e:
+        raise _classify_download_error(str(e)) from e
+
+    raw_files = glob.glob(f"/tmp/{reel_id}_raw.*")
+    if not raw_files:
+        raise WorkerError("DOWNLOAD_FAILED", "다운로드된 영상 파일을 찾을 수 없습니다.")
+    raw_path = raw_files[0]
+
+    if os.path.getsize(raw_path) > MAX_FILESIZE_BYTES:
+        raise WorkerError("MEDIA_TOO_LARGE", "다운로드된 파일 크기가 50MB를 초과했습니다.")
+
+    # Step 3: ffmpeg 경량 트랜스코딩 (세로 480px, 1fps, 모노 16kHz 48kbps)
+    opt_path = f"/tmp/{reel_id}_opt.mp4"
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        raw_path,
+        "-vf",
+        "scale=-2:480,fps=1",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "28",
+        "-ac",
+        "1",
+        "-ar",
+        "16000",
+        "-b:a",
+        "48k",
+        opt_path,
+    ]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if proc.returncode != 0 or not os.path.isfile(opt_path):
+        logger.warning("ffmpeg optimization failed, falling back to raw file: %s", proc.stderr[-300:])
+        final_path = raw_path
+    else:
+        final_path = opt_path
+
+    return {
+        "file_path": final_path,
+        "author_name": info.get("uploader") or info.get("channel") or "",
+        "original_caption": info.get("description") or info.get("title") or "",
+        "duration_sec": int(info.get("duration") or duration or 0),
+    }
+
+
+def analyze_with_gemini(file_path: str, caption: str) -> ReelAnalysis:
+    uploaded_file = None
+    try:
+        uploaded_file = gemini_client.files.upload(file=file_path)
+
+        for _ in range(45):
+            file_info = gemini_client.files.get(name=uploaded_file.name)
+            state_name = getattr(file_info.state, "name", str(file_info.state))
+            if state_name == "ACTIVE":
+                break
+            if state_name == "FAILED":
+                raise WorkerError("LLM_ERROR", "Gemini File API 영상 인코딩에 실패했습니다.")
+            time.sleep(1)
+        else:
+            raise WorkerError("LLM_ERROR", "Gemini File API 처리 대기 시간이 초과되었습니다.")
+
+        user_prompt = f"{SYSTEM_PROMPT}\n\n[원본 캡션 참고]\n{caption[:1500]}"
+
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=[uploaded_file, user_prompt],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=ReelAnalysis,
+                temperature=0.2,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
+            ),
+        )
+
+        if not response.text:
+            raise WorkerError("LLM_ERROR", "Gemini 응답 본문이 비어 있습니다.")
+
+        parsed = json.loads(response.text)
+        return ReelAnalysis(**parsed)
+    except WorkerError:
+        raise
+    except Exception as e:
+        raise WorkerError("LLM_ERROR", f"Gemini 분석 실패: {str(e)[:300]}") from e
+    finally:
+        if uploaded_file is not None:
+            try:
+                gemini_client.files.delete(name=uploaded_file.name)
+            except Exception:
+                pass
+
+
+def generate_normalized_embedding(analysis: ReelAnalysis) -> list[float] | None:
+    """gemini-embedding-001 (768d) 생성 후 L2 정규화 수행."""
+    embed_input = (
+        f"[{analysis.category}] {analysis.title}\n"
+        f"{analysis.one_liner}\n"
+        f"{analysis.content_md[:1500]}\n"
+        f"태그: {', '.join(analysis.tags)}"
+    )
+    try:
+        res = gemini_client.models.embed_content(
+            model="gemini-embedding-001",
+            contents=embed_input,
+            config=types.EmbedContentConfig(output_dimensionality=768),
+        )
+        values = list(res.embeddings[0].values)
+        norm = math.sqrt(sum(v * v for v in values))
+        if norm == 0:
+            return None
+        return [v / norm for v in values]
+    except Exception as e:
+        logger.error("Embedding generation failed (non-fatal): %s", e)
+        return None
+
+
+def _process_reel_sync(reel_id: str) -> None:
+    try:
+        res = supabase.table("reels").select("*").eq("id", reel_id).single().execute()
+        reel = res.data
+        if not reel or not reel.get("source_url"):
+            return
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        attempt_count = int(reel.get("attempt_count") or 0) + 1
+
+        supabase.table("reels").update(
+            {
+                "status": "processing",
+                "attempt_count": attempt_count,
+                "error_code": None,
+                "error_message": None,
+                "processing_started_at": now_iso,
+            }
+        ).eq("id", reel_id).execute()
+
+        meta = download_and_compress_video(reel["source_url"], reel_id)
+        analysis = analyze_with_gemini(meta["file_path"], meta["original_caption"])
+        embedding = generate_normalized_embedding(analysis)
+
+        # 사용자 편집 보호: is_user_edited = true이면 기존 content_md를 덮어쓰지 않고 하단에 추가
+        is_user_edited = bool(reel.get("is_user_edited"))
+        existing_md = reel.get("content_md") or ""
+        if is_user_edited and existing_md.strip():
+            final_content_md = (
+                f"{existing_md.rstrip()}\n\n---\n\n"
+                f"### 🔄 재분석 결과\n\n{analysis.content_md}"
+            )
+        else:
+            final_content_md = analysis.content_md
+
+        update_payload: dict = {
+            "status": "completed",
+            "completed_at": datetime.now(timezone.utc).isoformat(),
+            "author_name": meta["author_name"],
+            "original_caption": meta["original_caption"],
+            "duration_sec": meta["duration_sec"],
+            "info_density": analysis.info_density,
+            "entities": analysis.entities.model_dump(),
+            "title": reel["title"] if (is_user_edited and reel.get("title")) else analysis.title,
+            "category": analysis.category,
+            "one_liner": analysis.one_liner,
+            "key_points": analysis.key_points,
+            "content_md": final_content_md,
+            "tags": analysis.tags,
+            "transcript": analysis.transcript,
+            "version": int(reel.get("version") or 1) + 1,
+        }
+        if embedding is not None:
+            update_payload["embedding"] = embedding
+
+        supabase.table("reels").update(update_payload).eq("id", reel_id).execute()
+        logger.info("Completed reel_id=%s category=%s", reel_id, analysis.category)
+
+    except WorkerError as we:
+        logger.warning("WorkerError reel_id=%s code=%s msg=%s", reel_id, we.code, we.message)
+        supabase.table("reels").update(
+            {
+                "status": "failed",
+                "error_code": we.code,
+                "error_message": we.message[:500],
+            }
+        ).eq("id", reel_id).execute()
+    except Exception as e:
+        logger.exception("Unexpected error reel_id=%s", reel_id)
+        supabase.table("reels").update(
+            {
+                "status": "failed",
+                "error_code": "UNKNOWN",
+                "error_message": str(e)[:500],
+            }
+        ).eq("id", reel_id).execute()
+    finally:
+        for temp_file in glob.glob(f"/tmp/{reel_id}*"):
+            try:
+                os.remove(temp_file)
+            except OSError:
+                pass
+
+
+async def process_reel_task(reel_id: str) -> None:
+    async with worker_semaphore:
+        await asyncio.to_thread(_process_reel_sync, reel_id)
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
+@app.post("/process", status_code=202)
+async def enqueue_process(
+    payload: ProcessRequest,
+    background_tasks: BackgroundTasks,
+    x_worker_secret: str = Header(default=""),
+):
+    if x_worker_secret != WORKER_SECRET:
+        raise HTTPException(status_code=401, detail="Unauthorized worker request")
+
+    background_tasks.add_task(process_reel_task, payload.reel_id)
+    return {"status": "accepted", "reel_id": payload.reel_id}
