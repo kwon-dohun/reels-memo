@@ -140,7 +140,13 @@ export function TiptapEditor({
         bulletListMarker: "-",
       }),
     ],
-    content: initialDraft?.content_md ?? initialReel.content_md ?? "",
+    content:
+      initialDraft?.content_md ??
+      (initialReel.content_md?.trim()
+        ? initialReel.content_md
+        : isTodoMode
+          ? "- [ ] "
+          : ""),
     onUpdate: ({ editor: ed }) => {
       const md = getMarkdownFromEditor(ed);
       setContentMd(md);
@@ -637,7 +643,15 @@ export function TiptapEditor({
           </div>
         )}
 
-        <EditorContent editor={editor} />
+        <div className="relative">
+          {isTodoMode &&
+            contentMd.replace(/^[-*]\s*\[[ xX]\]\s*/gm, "").trim() === "" && (
+              <span className="pointer-events-none absolute left-6 top-0 text-[15px] leading-[1.75] text-[#A8A295]">
+                할 일을 직접 입력해 보세요
+              </span>
+            )}
+          <EditorContent editor={editor} />
+        </div>
 
         {/* 태그 입력 (일반 메모에만 노출) */}
         {!isTodoMode && (
