@@ -73,6 +73,8 @@ export function TiptapEditor({
 
   const versionRef = useRef<number>(initialReel.version);
   const dirtyRef = useRef<boolean>(false);
+  const inFlightRef = useRef<boolean>(false);
+  const pendingSaveRef = useRef<boolean>(false);
   const latestPayloadRef = useRef({
     title: initialReel.title ?? "",
     category: initialReel.category,
@@ -149,10 +151,17 @@ export function TiptapEditor({
     return () => clearTimeout(timer);
   }, [draftKey, title, category, oneLiner, contentMd, tagsText]);
 
-  // 저장 함수 (낙관적 락)
+  // 저장 함수 (낙관적 락 + 직렬화)
   const persistChanges = useCallback(
     async (opts?: { forceOverwrite?: boolean; keepalive?: boolean }) => {
       if (!dirtyRef.current && !opts?.forceOverwrite) return;
+      if (inFlightRef.current) {
+        pendingSaveRef.current = true;
+        return;
+      }
+
+      inFlightRef.current = true;
+      dirtyRef.current = false;
       setSaveState("saving");
 
       const payload = latestPayloadRef.current;
@@ -174,6 +183,7 @@ export function TiptapEditor({
         }
 
         if (!res.ok) {
+          dirtyRef.current = true;
           setSaveState("error");
           return;
         }
@@ -183,15 +193,24 @@ export function TiptapEditor({
           versionRef.current = data.reel.version;
           setReel(data.reel);
         }
-        dirtyRef.current = false;
-        setSaveState("saved");
-        try {
-          localStorage.removeItem(draftKey);
-        } catch {
-          // ignore
+        if (!dirtyRef.current && !pendingSaveRef.current) {
+          setSaveState("saved");
+          try {
+            localStorage.removeItem(draftKey);
+          } catch {
+            // ignore
+          }
         }
       } catch {
+        dirtyRef.current = true;
         setSaveState("error");
+      } finally {
+        inFlightRef.current = false;
+        if (pendingSaveRef.current) {
+          pendingSaveRef.current = false;
+          dirtyRef.current = true;
+          void persistChanges();
+        }
       }
     },
     [draftKey, reel.id]
@@ -199,12 +218,12 @@ export function TiptapEditor({
 
   // 2) 800ms Debounce 자동 저장
   useEffect(() => {
-    if (!dirtyRef.current || saveState === "conflict") return;
+    if (!dirtyRef.current) return;
     const timer = setTimeout(() => {
       void persistChanges();
     }, 800);
     return () => clearTimeout(timer);
-  }, [title, category, oneLiner, contentMd, tagsText, saveState, persistChanges]);
+  }, [title, category, oneLiner, contentMd, tagsText, persistChanges]);
 
   // 3) iOS Safari 백그라운드 전환 시 keepalive flush
   useEffect(() => {
