@@ -42,3 +42,22 @@ export function FeedSkeleton() {
     </div>
   );
 }
+
+export function SettingsSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse">
+      <div className="bg-white border border-[#E6E2D8] rounded-2xl p-5 flex items-center justify-between">
+        <div className="space-y-2">
+          <div className="h-4 w-16 rounded bg-[#EDEAE2]" />
+          <div className="h-3.5 w-44 rounded bg-[#F1EFEA]" />
+        </div>
+        <div className="h-8 w-20 rounded-lg bg-[#F1EFEA]" />
+      </div>
+      <div className="bg-white border border-[#E6E2D8] rounded-2xl p-5 space-y-3">
+        <div className="h-4 w-48 rounded bg-[#EDEAE2]" />
+        <div className="h-9 w-full rounded-lg bg-[#F8F7F4] border border-[#E6E2D8]" />
+        <div className="h-28 w-full rounded-xl bg-[#F8F7F4] border border-[#E6E2D8]" />
+      </div>
+    </div>
+  );
+}

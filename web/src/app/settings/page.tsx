@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { HeaderBar } from "@/components/HeaderBar";
 import { SettingsClient } from "@/components/SettingsClient";
+import { SettingsSkeleton } from "@/components/PageSkeleton";
 
 export const preferredRegion = "icn1";
 
@@ -39,13 +40,7 @@ export default function SettingsPage() {
 
       <main className="max-w-3xl mx-auto px-4 pt-5">
         <h1 className="text-lg font-bold text-[#1C1B18] mb-4">설정</h1>
-        <Suspense
-          fallback={
-            <div className="text-xs font-mono text-[#6E6A61]">
-              설정 불러오는 중...
-            </div>
-          }
-        >
+        <Suspense fallback={<SettingsSkeleton />}>
           <SettingsLoader />
         </Suspense>
       </main>
