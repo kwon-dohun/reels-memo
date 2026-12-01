@@ -296,15 +296,11 @@ export function TiptapEditor({
   // 마운트 시 복구된 초안이 있으면 에디터 내용 동기화 / 비어 있는 할 일은 실제 체크박스 노드로 초기화
   useEffect(() => {
     if (!editor) return;
-    if (initialDraft) {
-      editor.commands.setContent(initialDraft.content_md);
-      return;
-    }
-    if (
-      isTodoMode &&
-      (!initialReel.content_md ||
-        initialReel.content_md.replace(/^[-*]\s*\[[ xX]\]\s*$/gm, "").trim() === "")
-    ) {
+    const activeMd = initialDraft ? initialDraft.content_md : (initialReel.content_md ?? "");
+    const isEffectivelyEmpty =
+      activeMd.replace(/^[-*]\s*\[[ xX]\]\s*$/gm, "").trim() === "";
+
+    if (isTodoMode && isEffectivelyEmpty) {
       editor.commands.setContent({
         type: "doc",
         content: [
@@ -320,6 +316,11 @@ export function TiptapEditor({
           },
         ],
       });
+      return;
+    }
+
+    if (initialDraft) {
+      editor.commands.setContent(initialDraft.content_md);
     }
   }, [initialDraft, editor, isTodoMode, initialReel.content_md]);
 
