@@ -558,20 +558,6 @@ export function TiptapEditor({
           className="w-full text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-2 resize-none leading-relaxed"
         />
 
-        {/* 핵심 포인트 (AI 추출 요약) */}
-        {Array.isArray(reel.key_points) && reel.key_points.length > 0 && (
-          <div className="bg-[#F8F7F4] border border-[#E6E2D8] rounded-xl p-3.5">
-            <p className="text-[11px] font-mono uppercase tracking-wider text-[#6E6A61] mb-1.5">
-              핵심 포인트
-            </p>
-            <ul className="space-y-1 text-xs text-[#3B3832] list-disc pl-4">
-              {reel.key_points.map((pt, idx) => (
-                <li key={idx}>{pt}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
         {/* Tiptap 툴바 */}
         {editor && (
           <div className="flex items-center gap-0.5 py-1.5 border-y border-[#F1EFEA] overflow-x-auto no-scrollbar">

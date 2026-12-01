@@ -94,6 +94,7 @@ class ReelAnalysis(BaseModel):
     content_md: str = Field(
         description=(
             "Tiptap/Notion에 바로 붙여넣어 편집할 수 있는 깔끔한 마크다운 본문. "
+            "상단 title과 one_liner의 제목·서론 문장을 본문 맨 위에 다시 반복하지 말고, 바로 핵심 내용·단계부터 시작하라. "
             "entities의 수치·고유명사를 임의로 뭉뚱그리지 말 것. "
             "개발(핵심 개념/툴·명령어/적용법), 진로(핵심 인사이트/체크리스트), "
             "레시피(재료 및 계량/조리 순서), 가볼만한곳(상호명/지역·위치 특징/방문 팁), "
