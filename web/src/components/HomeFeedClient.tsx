@@ -64,7 +64,7 @@ export function HomeFeedClient({
     if (!hasActiveJobs) return;
     const interval = setInterval(() => {
       void refreshReels();
-    }, 4000);
+    }, 2500);
     return () => clearInterval(interval);
   }, [hasActiveJobs, refreshReels]);
 

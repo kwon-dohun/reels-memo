@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AlertCircle, Film, RotateCw, Star } from "lucide-react";
+import { AlertCircle, Loader2, RotateCw, Star } from "lucide-react";
 import type { Reel } from "@/lib/types";
 
 interface ReelCardProps {
@@ -47,19 +47,19 @@ export function ReelCard({
     return (
       <div className="bg-white border border-[#E6E2D8] rounded-xl p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#F1EFEA] text-[#1C1B18] flex items-center justify-center shrink-0 animate-pulse">
-            <Film className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-lg bg-[#EEF4F2] text-[#1F4E46] flex items-center justify-center shrink-0">
+            <Loader2 className="w-4 h-4 animate-spin" />
           </div>
           <div className="min-w-0">
             <p className="text-sm font-medium text-[#1C1B18]">
-              {reel.status === "pending" ? "대기 중..." : "릴스 분석 중..."}
+              {reel.status === "pending" ? "분석 대기 중..." : "릴스 AI 분석 중..."}
             </p>
             <p className="text-xs font-mono text-[#6E6A61] truncate">
               {reel.canonical_url ?? reel.source_url}
             </p>
           </div>
         </div>
-        <span className="text-[11px] font-mono text-[#6E6A61] shrink-0">
+        <span className="text-[11px] font-mono text-[#1F4E46] shrink-0">
           10~20초
         </span>
       </div>
