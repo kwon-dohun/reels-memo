@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Reel } from "@/lib/types";
 import { HeaderBar } from "@/components/HeaderBar";
 import { TiptapEditor } from "@/components/TiptapEditor";
+import { DetailSkeleton } from "@/components/PageSkeleton";
 
 export const preferredRegion = "icn1";
 
@@ -69,13 +70,7 @@ export default function TodoPage() {
         }
       />
 
-      <Suspense
-        fallback={
-          <div className="max-w-3xl mx-auto px-4 pt-10 text-xs font-mono text-[#6E6A61]">
-            할 일 불러오는 중...
-          </div>
-        }
-      >
+      <Suspense fallback={<DetailSkeleton />}>
         <TodoLoader />
       </Suspense>
     </div>

@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeCategories, type Reel } from "@/lib/types";
 import { HomeFeedClient } from "@/components/HomeFeedClient";
+import { HeaderBar } from "@/components/HeaderBar";
+import { FeedSkeleton } from "@/components/PageSkeleton";
 
 export const preferredRegion = "icn1";
 
@@ -29,8 +31,9 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F8F7F4] flex items-center justify-center text-xs font-mono text-[#6E6A61]">
-          불러오는 중...
+        <div className="min-h-screen bg-[#F8F7F4]">
+          <HeaderBar />
+          <FeedSkeleton />
         </div>
       }
     >
