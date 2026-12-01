@@ -6,6 +6,7 @@
 - [x] Oracle Cloud Always Free ARM VM (`reels-worker`) 생성, 방화벽 `7860/TCP` 개방, Docker 설치 완료
 - [x] DB 스키마(`supabase/schema.sql`) 및 4대 핵심 알고리즘 설계 확정
 - [x] `worker/` 프로덕션 코드 작성 완료 (`main.py`, `Dockerfile`, `requirements.txt`, `.env.example`)
+- [x] `web/` Next.js App Router + Supabase SSR + 5개 API Route(`/api/ingest`, `/api/search`, `/api/reels/[id]`, `/api/reels/[id]/retry`, `/api/profile/rotate-key`) + 핵심 3화면(홈/상세 Tiptap 편집기/설정) + PWA 매니페스트 구현 및 빌드 검증 완료
 
 ## 다음 실행 단계 (우선순위 순)
 
@@ -19,8 +20,9 @@
 - [ ] `curl` 검증: `/health`, 무인증 `/process` 401 차단, 실제 릴스 URL 1건 End-to-End 처리 확인
 
 ### Phase 3: Next.js 백엔드 API & 메모장 UI (`web/`) 구현
-- [ ] Next.js App Router 프로젝트 초기화 및 Supabase SSR Auth 연동
-- [ ] API Route 구현: `POST /api/ingest` (URL 정규화, 30건/24h 제한, 워커 202 await), `POST /api/reels/[id]/retry`, `POST /api/search` (임베딩 생성 + `search_reels_hybrid` RPC)
-- [ ] 핵심 3화면 구현: 홈(피드/하이브리드 검색/카테고리 칩/하단 URL 바), 상세(Tiptap 편집기 + 800ms 자동저장 + 낙관적 락 + 노션용 복사 + 관련 메모 3개), 설정(`ingest_key` 복사/재발급 + iOS 단축어 가이드)
-- [ ] PWA 매니페스트 적용 및 Vercel 배포
+- [x] Next.js App Router 프로젝트 초기화 및 Supabase SSR Auth 연동
+- [x] API Route 구현: `POST /api/ingest` (URL 정규화, 30건/24h 제한, 워커 202 await), `POST /api/reels/[id]/retry`, `POST /api/search` (임베딩 생성 + `search_reels_hybrid` RPC), `PATCH/DELETE /api/reels/[id]`, `POST /api/profile/rotate-key`
+- [x] 핵심 3화면 구현: 홈(피드/하이브리드 검색/카테고리 칩/하단 URL 바), 상세(Tiptap 편집기 + 800ms 자동저장 + 낙관적 락 + 노션용 복사 + 관련 메모 3개), 설정(`ingest_key` 복사/재발급 + iOS 단축어 가이드)
+- [x] PWA 매니페스트 적용 (`manifest.ts`)
+- [ ] Vercel 배포 및 환경변수 연동
 - [ ] iOS 단축어 템플릿 제작 및 친구 3명 온보딩 테스트

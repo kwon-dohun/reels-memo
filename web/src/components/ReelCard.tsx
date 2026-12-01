@@ -1,0 +1,166 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { AlertCircle, Film, RotateCw, Star } from "lucide-react";
+import type { Reel } from "@/lib/types";
+
+interface ReelCardProps {
+  reel: Reel;
+  onRetried?: () => void;
+  onToggleFavorite?: (id: string, nextValue: boolean, version: number) => void;
+}
+
+export function ReelCard({
+  reel,
+  onRetried,
+  onToggleFavorite,
+}: ReelCardProps) {
+  const [retrying, setRetrying] = useState(false);
+
+  async function handleRetry(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (retrying) return;
+    setRetrying(true);
+    try {
+      const res = await fetch(`/api/reels/${reel.id}/retry`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        onRetried?.();
+      }
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  const isPending = reel.status === "pending" || reel.status === "processing";
+  const isFailed = reel.status === "failed";
+
+  const dateLabel = new Date(reel.created_at).toLocaleDateString("ko-KR", {
+    month: "short",
+    day: "numeric",
+  });
+
+  if (isPending) {
+    return (
+      <div className="bg-white border border-[#E6E2D8] rounded-xl p-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[#F1EFEA] text-[#1C1B18] flex items-center justify-center shrink-0 animate-pulse">
+            <Film className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[#1C1B18]">
+              {reel.status === "pending" ? "대기 중..." : "릴스 분석 중..."}
+            </p>
+            <p className="text-xs font-mono text-[#6E6A61] truncate">
+              {reel.canonical_url ?? reel.source_url}
+            </p>
+          </div>
+        </div>
+        <span className="text-[11px] font-mono text-[#6E6A61] shrink-0">
+          10~20초
+        </span>
+      </div>
+    );
+  }
+
+  if (isFailed) {
+    return (
+      <div className="bg-white border border-red-200 rounded-xl p-4 flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-red-900">
+              분석 실패 ({reel.error_code ?? "UNKNOWN"})
+            </p>
+            <p className="text-xs text-red-700 mt-0.5 line-clamp-2">
+              {reel.error_message ?? "영상을 처리하지 못했습니다."}
+            </p>
+            {reel.canonical_url && (
+              <p className="text-[11px] font-mono text-[#6E6A61] mt-1 truncate">
+                {reel.canonical_url}
+              </p>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleRetry}
+          disabled={retrying}
+          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] hover:bg-[#EDEAE2] text-[#1C1B18] cursor-pointer disabled:opacity-50"
+        >
+          <RotateCw className={`w-3.5 h-3.5 ${retrying ? "animate-spin" : ""}`} />
+          재시도
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href={`/reels/${reel.id}`}
+      className="block bg-white border border-[#E6E2D8] hover:border-[#C9C3B5] rounded-xl p-4 transition-colors"
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2">
+          <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-[#F1EFEA] text-[#3B3832] border border-[#E6E2D8]">
+            {reel.category}
+          </span>
+          {reel.platform === "manual" && (
+            <span className="text-[11px] font-mono text-[#6E6A61]">메모</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono text-[#6E6A61]">
+            {dateLabel}
+          </span>
+          {onToggleFavorite && (
+            <button
+              type="button"
+              aria-label="즐겨찾기"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleFavorite(reel.id, !reel.is_favorite, reel.version);
+              }}
+              className="p-1 rounded hover:bg-[#F1EFEA] cursor-pointer"
+            >
+              <Star
+                className={`w-3.5 h-3.5 ${
+                  reel.is_favorite
+                    ? "fill-[#1C1B18] text-[#1C1B18]"
+                    : "text-[#9C968B]"
+                }`}
+              />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <h2 className="text-[15px] font-semibold text-[#1C1B18] leading-snug line-clamp-1">
+        {reel.title || "제목 없는 메모"}
+      </h2>
+
+      {reel.one_liner && (
+        <p className="text-xs text-[#57534A] mt-1 line-clamp-2 leading-relaxed">
+          {reel.one_liner}
+        </p>
+      )}
+
+      {reel.tags && reel.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-2.5">
+          {reel.tags.slice(0, 4).map((tag) => (
+            <span
+              key={tag}
+              className="text-[11px] font-mono text-[#6E6A61]"
+            >
+              #{tag}
+            </span>
+          ))}
+        </div>
+      )}
+    </Link>
+  );
+}

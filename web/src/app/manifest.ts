@@ -1,0 +1,14 @@
+import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: "릴스메모 (ReelsMemo)",
+    short_name: "릴스메모",
+    description: "1탭 릴스 수집 → 편집 가능한 AI 마크다운 메모장",
+    start_url: "/",
+    display: "standalone",
+    background_color: "#F8F7F4",
+    theme_color: "#1F4E46",
+    lang: "ko",
+  };
+}

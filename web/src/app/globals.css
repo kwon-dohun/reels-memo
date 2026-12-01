@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F8F7F4;
+  --foreground: #1C1B18;
+  --card: #FFFFFF;
+  --border: #E6E2D8;
+  --muted: #6E6A61;
+  --accent: #1F4E46;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tiptap editor typography */
+.tiptap {
+  outline: none;
+  min-height: 240px;
+  line-height: 1.75;
+  font-size: 0.96875rem;
+  color: #1C1B18;
+}
+
+.tiptap h1 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.tiptap h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 1.1rem;
+  margin-bottom: 0.4rem;
+}
+
+.tiptap h3 {
+  font-size: 1.02rem;
+  font-weight: 600;
+  margin-top: 0.9rem;
+  margin-bottom: 0.35rem;
+}
+
+.tiptap p {
+  margin-bottom: 0.65rem;
+}
+
+.tiptap ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.tiptap ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.tiptap li {
+  margin-bottom: 0.25rem;
+}
+
+.tiptap blockquote {
+  border-left: 3px solid #D4CFC3;
+  padding-left: 0.9rem;
+  color: #57534A;
+  margin: 0.75rem 0;
+}
+
+.tiptap code {
+  background: #F1EFEA;
+  border-radius: 4px;
+  padding: 0.12rem 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+.tiptap pre {
+  background: #1C1B18;
+  color: #F8F7F4;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.tiptap pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.tiptap hr {
+  border: none;
+  border-top: 1px solid #E6E2D8;
+  margin: 1.25rem 0;
+}

@@ -1,0 +1,597 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEditor, EditorContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Markdown } from "tiptap-markdown";
+import {
+  AlertTriangle,
+  Bold,
+  Check,
+  Code,
+  Copy,
+  ExternalLink,
+  Heading2,
+  List,
+  ListOrdered,
+  Quote,
+  RotateCw,
+  Star,
+  Trash2,
+} from "lucide-react";
+import { CATEGORIES, type Category, type Reel } from "@/lib/types";
+
+interface TiptapEditorProps {
+  initialReel: Reel;
+}
+
+type SaveState = "saved" | "saving" | "dirty" | "conflict" | "error";
+
+interface DraftPayload {
+  title: string;
+  category: Category;
+  one_liner: string;
+  content_md: string;
+  tagsText: string;
+  updatedAt: number;
+}
+
+export function TiptapEditor({ initialReel }: TiptapEditorProps) {
+  const router = useRouter();
+  const [reel, setReel] = useState<Reel>(initialReel);
+  const [title, setTitle] = useState(initialReel.title ?? "");
+  const [category, setCategory] = useState<Category>(initialReel.category);
+  const [oneLiner, setOneLiner] = useState(initialReel.one_liner ?? "");
+  const [tagsText, setTagsText] = useState((initialReel.tags ?? []).join(", "));
+  const [contentMd, setContentMd] = useState(initialReel.content_md ?? "");
+
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [copiedNotion, setCopiedNotion] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+
+  const versionRef = useRef<number>(initialReel.version);
+  const dirtyRef = useRef<boolean>(false);
+  const latestPayloadRef = useRef({
+    title: initialReel.title ?? "",
+    category: initialReel.category,
+    one_liner: initialReel.one_liner ?? "",
+    content_md: initialReel.content_md ?? "",
+    tags: initialReel.tags ?? [],
+  });
+
+  const draftKey = `draft:${initialReel.id}`;
+
+  const getMarkdownFromEditor = useCallback((ed: ReturnType<typeof useEditor>) => {
+    if (!ed) return "";
+    const storage = ed.storage as unknown as {
+      markdown?: { getMarkdown: () => string };
+    };
+    return storage.markdown?.getMarkdown() ?? ed.getText();
+  }, []);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit,
+      Markdown.configure({
+        html: false,
+        tightLists: true,
+        bulletListMarker: "-",
+      }),
+    ],
+    content: initialReel.content_md ?? "",
+    onUpdate: ({ editor: ed }) => {
+      const md = getMarkdownFromEditor(ed);
+      setContentMd(md);
+      dirtyRef.current = true;
+      setSaveState("dirty");
+    },
+  });
+
+  // 최신 입력값 ref 동기화
+  useEffect(() => {
+    const parsedTags = tagsText
+      .split(",")
+      .map((t) => t.trim().replace(/^#/, ""))
+      .filter(Boolean);
+
+    latestPayloadRef.current = {
+      title,
+      category,
+      one_liner: oneLiner,
+      content_md: contentMd,
+      tags: parsedTags,
+    };
+  }, [title, category, oneLiner, contentMd, tagsText]);
+
+  // 1) localStorage 300ms 백업
+  useEffect(() => {
+    if (!dirtyRef.current) return;
+    const timer = setTimeout(() => {
+      const draft: DraftPayload = {
+        title,
+        category,
+        one_liner: oneLiner,
+        content_md: contentMd,
+        tagsText,
+        updatedAt: Date.now(),
+      };
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(draft));
+      } catch {
+        // ignore quota errors
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [draftKey, title, category, oneLiner, contentMd, tagsText]);
+
+  // 저장 함수 (낙관적 락)
+  const persistChanges = useCallback(
+    async (opts?: { forceOverwrite?: boolean; keepalive?: boolean }) => {
+      if (!dirtyRef.current && !opts?.forceOverwrite) return;
+      setSaveState("saving");
+
+      const payload = latestPayloadRef.current;
+      try {
+        const res = await fetch(`/api/reels/${reel.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          keepalive: opts?.keepalive,
+          body: JSON.stringify({
+            expectedVersion: versionRef.current,
+            forceOverwrite: opts?.forceOverwrite ?? false,
+            ...payload,
+          }),
+        });
+
+        if (res.status === 409) {
+          setSaveState("conflict");
+          return;
+        }
+
+        if (!res.ok) {
+          setSaveState("error");
+          return;
+        }
+
+        const data = await res.json();
+        if (data.reel) {
+          versionRef.current = data.reel.version;
+          setReel(data.reel);
+        }
+        dirtyRef.current = false;
+        setSaveState("saved");
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {
+          // ignore
+        }
+      } catch {
+        setSaveState("error");
+      }
+    },
+    [draftKey, reel.id]
+  );
+
+  // 2) 800ms Debounce 자동 저장
+  useEffect(() => {
+    if (!dirtyRef.current || saveState === "conflict") return;
+    const timer = setTimeout(() => {
+      void persistChanges();
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [title, category, oneLiner, contentMd, tagsText, saveState, persistChanges]);
+
+  // 3) iOS Safari 백그라운드 전환 시 keepalive flush
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden" && dirtyRef.current) {
+        const payload = latestPayloadRef.current;
+        fetch(`/api/reels/${reel.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            expectedVersion: versionRef.current,
+            ...payload,
+          }),
+        }).catch(() => {});
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [reel.id]);
+
+  // 마운트 시 미저장 localStorage 초안 복구 확인
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const draft: DraftPayload = JSON.parse(raw);
+      const serverUpdatedAt = new Date(initialReel.updated_at).getTime();
+      if (draft.updatedAt > serverUpdatedAt && draft.content_md !== initialReel.content_md) {
+        setTitle(draft.title);
+        setCategory(draft.category);
+        setOneLiner(draft.one_liner);
+        setTagsText(draft.tagsText);
+        setContentMd(draft.content_md);
+        editor?.commands.setContent(draft.content_md);
+        dirtyRef.current = true;
+        setSaveState("dirty");
+      } else {
+        localStorage.removeItem(draftKey);
+      }
+    } catch {
+      // ignore
+    }
+  }, [draftKey, editor, initialReel.content_md, initialReel.updated_at]);
+
+  async function handleReloadLatest() {
+    router.refresh();
+    window.location.reload();
+  }
+
+  async function handleToggleFavorite() {
+    const next = !reel.is_favorite;
+    const res = await fetch(`/api/reels/${reel.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: versionRef.current,
+        is_favorite: next,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      versionRef.current = data.reel.version;
+      setReel(data.reel);
+    }
+  }
+
+  async function handleCopyForNotion() {
+    const lines = [
+      `# ${title || "제목 없는 메모"}`,
+      oneLiner ? `\n> ${oneLiner}` : "",
+      `\n${contentMd}`,
+      reel.source_url ? `\n---\n출처: ${reel.source_url}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    await navigator.clipboard.writeText(lines);
+    setCopiedNotion(true);
+    setTimeout(() => setCopiedNotion(false), 2000);
+  }
+
+  async function handleReanalyze() {
+    if (!reel.source_url || retrying) return;
+    if (reel.is_user_edited) {
+      const ok = window.confirm(
+        "직접 편집한 메모입니다. 재분석 시 기존 본문은 유지되고 하단에 새 분석 결과가 추가됩니다. 계속할까요?"
+      );
+      if (!ok) return;
+    }
+    setRetrying(true);
+    try {
+      const res = await fetch(`/api/reels/${reel.id}/retry`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        router.push("/");
+        router.refresh();
+      }
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!window.confirm("이 메모를 삭제할까요?")) return;
+    const res = await fetch(`/api/reels/${reel.id}`, { method: "DELETE" });
+    if (res.ok) {
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        // ignore
+      }
+      router.push("/");
+      router.refresh();
+    }
+  }
+
+  const saveLabel =
+    saveState === "saving"
+      ? "저장 중..."
+      : saveState === "dirty"
+        ? "편집 중"
+        : saveState === "conflict"
+          ? "충돌 발생"
+          : saveState === "error"
+            ? "저장 오류"
+            : "저장됨";
+
+  return (
+    <div className="space-y-4">
+      {/* 충돌 배너 (낙관적 락) */}
+      {saveState === "conflict" && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-amber-900">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>다른 기기에서 먼저 수정되었습니다.</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleReloadLatest}
+              className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-amber-300 hover:bg-amber-100 cursor-pointer"
+            >
+              최신본 불러오기
+            </button>
+            <button
+              type="button"
+              onClick={() => void persistChanges({ forceOverwrite: true })}
+              className="px-2.5 py-1 text-xs font-medium rounded-lg bg-amber-900 text-white hover:bg-amber-800 cursor-pointer"
+            >
+              내 내용으로 덮어쓰기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 상단 액션 바 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <select
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value as Category);
+              dirtyRef.current = true;
+              setSaveState("dirty");
+            }}
+            className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] text-[#1C1B18] focus:outline-none"
+          >
+            {CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+          <span className="text-[11px] font-mono text-[#6E6A61]">
+            {saveLabel} · v{reel.version}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggleFavorite}
+            aria-label="즐겨찾기"
+            className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] cursor-pointer"
+          >
+            <Star
+              className={`w-4 h-4 ${
+                reel.is_favorite
+                  ? "fill-[#1C1B18] text-[#1C1B18]"
+                  : "text-[#6E6A61]"
+              }`}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyForNotion}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] cursor-pointer"
+          >
+            {copiedNotion ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                복사됨
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                노션용 복사
+              </>
+            )}
+          </button>
+
+          {reel.source_url && (
+            <button
+              type="button"
+              onClick={handleReanalyze}
+              disabled={retrying}
+              title="릴스 재분석"
+              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] text-[#57534A] cursor-pointer disabled:opacity-50"
+            >
+              <RotateCw className={`w-4 h-4 ${retrying ? "animate-spin" : ""}`} />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleDelete}
+            title="메모 삭제"
+            className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-red-50 text-[#57534A] hover:text-red-700 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* 메모 본문 카드 */}
+      <div className="bg-white border border-[#E6E2D8] rounded-2xl p-5 sm:p-6 space-y-4">
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            dirtyRef.current = true;
+            setSaveState("dirty");
+          }}
+          placeholder="메모 제목"
+          className="w-full text-xl font-bold text-[#1C1B18] placeholder:text-[#A8A295] focus:outline-none"
+        />
+
+        <input
+          type="text"
+          value={oneLiner}
+          onChange={(e) => {
+            setOneLiner(e.target.value);
+            dirtyRef.current = true;
+            setSaveState("dirty");
+          }}
+          placeholder="한 줄 요약..."
+          className="w-full text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-3"
+        />
+
+        {/* 핵심 포인트 (AI 추출 요약) */}
+        {Array.isArray(reel.key_points) && reel.key_points.length > 0 && (
+          <div className="bg-[#F8F7F4] border border-[#E6E2D8] rounded-xl p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#6E6A61] mb-1.5">
+              핵심 포인트
+            </p>
+            <ul className="space-y-1 text-xs text-[#3B3832] list-disc pl-4">
+              {reel.key_points.map((pt, idx) => (
+                <li key={idx}>{pt}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Tiptap 툴바 */}
+        {editor && (
+          <div className="flex flex-wrap items-center gap-1 py-1.5 border-y border-[#F1EFEA]">
+            <ToolbarBtn
+              active={editor.isActive("heading", { level: 2 })}
+              onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+              label="제목"
+            >
+              <Heading2 className="w-4 h-4" />
+            </ToolbarBtn>
+            <ToolbarBtn
+              active={editor.isActive("bold")}
+              onClick={() => editor.chain().focus().toggleBold().run()}
+              label="굵게"
+            >
+              <Bold className="w-4 h-4" />
+            </ToolbarBtn>
+            <ToolbarBtn
+              active={editor.isActive("bulletList")}
+              onClick={() => editor.chain().focus().toggleBulletList().run()}
+              label="글머리"
+            >
+              <List className="w-4 h-4" />
+            </ToolbarBtn>
+            <ToolbarBtn
+              active={editor.isActive("orderedList")}
+              onClick={() => editor.chain().focus().toggleOrderedList().run()}
+              label="번호 목록"
+            >
+              <ListOrdered className="w-4 h-4" />
+            </ToolbarBtn>
+            <ToolbarBtn
+              active={editor.isActive("blockquote")}
+              onClick={() => editor.chain().focus().toggleBlockquote().run()}
+              label="인용"
+            >
+              <Quote className="w-4 h-4" />
+            </ToolbarBtn>
+            <ToolbarBtn
+              active={editor.isActive("codeBlock")}
+              onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+              label="코드"
+            >
+              <Code className="w-4 h-4" />
+            </ToolbarBtn>
+          </div>
+        )}
+
+        <EditorContent editor={editor} />
+
+        {/* 태그 입력 */}
+        <div className="pt-3 border-t border-[#F1EFEA] flex items-center gap-2">
+          <span className="text-xs font-mono text-[#6E6A61] shrink-0">태그</span>
+          <input
+            type="text"
+            value={tagsText}
+            onChange={(e) => {
+              setTagsText(e.target.value);
+              dirtyRef.current = true;
+              setSaveState("dirty");
+            }}
+            placeholder="쉼표로 구분 (예: AI, 단축어, 생산성)"
+            className="w-full text-xs font-mono text-[#3B3832] placeholder:text-[#A8A295] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* 원본 참조 아코디언 */}
+      {(reel.transcript || reel.source_url) && (
+        <div className="bg-white border border-[#E6E2D8] rounded-xl overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setTranscriptOpen((prev) => !prev)}
+            className="w-full px-4 py-3 text-left text-xs font-medium text-[#57534A] flex items-center justify-between hover:bg-[#F8F7F4] cursor-pointer"
+          >
+            <span>원본 음성·자막 및 출처 보기</span>
+            <span className="font-mono text-[#6E6A61]">
+              {transcriptOpen ? "접기 ▲" : "펼치기 ▼"}
+            </span>
+          </button>
+
+          {transcriptOpen && (
+            <div className="px-4 pb-4 pt-1 border-t border-[#F1EFEA] space-y-3">
+              {reel.source_url && (
+                <a
+                  href={reel.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-[#1F4E46] hover:underline font-medium"
+                >
+                  인스타/원본 영상 보기
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              {reel.transcript && (
+                <p className="text-xs text-[#57534A] whitespace-pre-wrap leading-relaxed bg-[#F8F7F4] p-3 rounded-lg border border-[#E6E2D8]">
+                  {reel.transcript}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ToolbarBtn({
+  active,
+  onClick,
+  label,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+        active
+          ? "bg-[#1C1B18] text-white"
+          : "text-[#57534A] hover:bg-[#F1EFEA]"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
