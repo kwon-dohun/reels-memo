@@ -603,22 +603,22 @@ export function TiptapEditor({ initialReel, isTodoMode = false }: TiptapEditorPr
         </div>
       </div>
 
-      {/* 원본 참조 아코디언 */}
-      {(reel.transcript || reel.source_url) && (
+      {/* 원본 참조 아코디언 (비어 있는 소스는 숨김) */}
+      {(reel.transcript?.trim() || reel.original_caption?.trim() || reel.source_url) && (
         <div className="bg-white border border-[#E6E2D8] rounded-xl overflow-hidden">
           <button
             type="button"
             onClick={() => setTranscriptOpen((prev) => !prev)}
             className="w-full px-4 py-3 text-left text-xs font-medium text-[#57534A] flex items-center justify-between hover:bg-[#F8F7F4] cursor-pointer"
           >
-            <span>원본 음성·자막 및 출처 보기</span>
+            <span>원본 참고 자료 보기</span>
             <span className="font-mono text-[#6E6A61]">
               {transcriptOpen ? "접기 ▲" : "펼치기 ▼"}
             </span>
           </button>
 
           {transcriptOpen && (
-            <div className="px-4 pb-4 pt-1 border-t border-[#F1EFEA] space-y-3">
+            <div className="px-4 pb-4 pt-2 border-t border-[#F1EFEA] space-y-3">
               {reel.source_url && (
                 <a
                   href={reel.source_url}
@@ -630,10 +630,21 @@ export function TiptapEditor({ initialReel, isTodoMode = false }: TiptapEditorPr
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
-              {reel.transcript && (
-                <p className="text-xs text-[#57534A] whitespace-pre-wrap leading-relaxed bg-[#F8F7F4] p-3 rounded-lg border border-[#E6E2D8]">
-                  {reel.transcript}
-                </p>
+              {reel.transcript?.trim() && (
+                <div className="space-y-1">
+                  <p className="text-[11px] font-mono text-[#6E6A61]">음성·자막</p>
+                  <p className="text-xs text-[#57534A] whitespace-pre-wrap leading-relaxed bg-[#F8F7F4] p-3 rounded-lg border border-[#E6E2D8]">
+                    {reel.transcript}
+                  </p>
+                </div>
+              )}
+              {reel.original_caption?.trim() && (
+                <div className="space-y-1">
+                  <p className="text-[11px] font-mono text-[#6E6A61]">원본 캡션</p>
+                  <p className="text-xs text-[#57534A] whitespace-pre-wrap leading-relaxed bg-[#F8F7F4] p-3 rounded-lg border border-[#E6E2D8]">
+                    {reel.original_caption}
+                  </p>
+                </div>
               )}
             </div>
           )}

@@ -68,9 +68,12 @@ class ExtractedEntities(BaseModel):
 
 
 class ReelAnalysis(BaseModel):
-    # 1단계: 정보 밀도 먼저 판별
+    # 1단계: 정보 밀도 & 실제 정보 소스 먼저 판별
     info_density: Literal["high", "medium", "low_or_meme"] = Field(
         description="실용 정보 밀도. 단순 브이로그·밈·감성 영상이면 반드시 low_or_meme"
+    )
+    primary_sources: list[Literal["visual", "audio", "caption"]] = Field(
+        description="실질적인 핵심 정보가 실제로 담긴 소스만 선택 (화면 자막·장면=visual, 사람 음성·나레이션=audio, 본문 캡션=caption)"
     )
     # 2단계: 본문 작성 전 핵심 고유명사·수치를 먼저 추출해 고정 (Chain-of-Extraction)
     entities: ExtractedEntities
@@ -100,7 +103,10 @@ class ReelAnalysis(BaseModel):
         description="검색 및 필터링에 유용한 핵심 키워드 3~5개 (# 기호 제외)"
     )
     transcript: str = Field(
-        description="영상 내 음성 발화 및 화면에 표시된 주요 자막 텍스트 전체 정리"
+        description=(
+            "영상 내 실제 정보성 음성 발화(대사·나레이션) 및 화면 주요 자막 정리. "
+            "단, 배경음악(BGM)이나 노래 가사만 깔린 영상이면 반드시 빈 문자열('') 반환"
+        )
     )
 
 
@@ -109,11 +115,13 @@ SYSTEM_PROMPT = """
 사용자가 30초~1분짜리 영상을 다시 재생하지 않고도 텍스트만으로 모든 핵심 정보와 실행 방법을 바로 확인할 수 있도록 정리하라.
 
 필수 가드레일:
-1. 멀티모달 충돌 해소: 고유명사, 영문 툴/브랜드명, 명령어, 수치 표기는 음성/TTS 발음보다 화면 자막과 원본 캡션을 최우선으로 신뢰한다.
-2. 정보 없음(low_or_meme) 처리: 단순 밈, 감성 브이로그, 개그 등 실용 정보가 없는 영상은 억지로 교훈이나 체크리스트를 지어내지 말고, info_density를 "low_or_meme"으로 지정한 뒤 content_md에 1~2줄 상황 설명만 간결히 남긴다.
-3. 비추론(No-Interpolation) 원칙: 영상과 캡션 모두에 없는 재료 계량, 영업시간, 가격, 링크는 절대 일반 상식으로 보충하지 말고 필요 시 "영상 내 미언급"으로 처리한다.
-4. 광고성 멘트, 팔로우/좋아요 유도, 불필요한 감탄사는 제거하고 실질적인 정보만 남긴다.
-5. 카테고리 기준:
+1. 소스 판별(primary_sources): 영상 화면(자막·장면), 음성(대사), 캡션 3가지 중 실질적인 정보가 담긴 소스만 primary_sources에 먼저 고르고, 해당 소스들을 중복 없이 하나의 완성된 노트로 통합한다.
+2. 멀티모달 충돌 해소: 고유명사, 영문 툴/브랜드명, 명령어, 수치 표기는 음성/TTS 발음보다 화면 자막과 원본 캡션을 최우선으로 신뢰한다.
+3. BGM·노래 가사 제외: 배경음악(BGM)이나 노래만 깔리고 실질적인 음성 설명이 없는 영상은 transcript를 반드시 빈 문자열("")로 반환한다. 노래 가사는 절대 적지 마라.
+4. 정보 없음(low_or_meme) 처리: 단순 밈, 감성 브이로그, 개그 등 실용 정보가 없는 영상은 억지로 교훈이나 체크리스트를 지어내지 말고, info_density를 "low_or_meme"으로 지정한 뒤 content_md에 1~2줄 상황 설명만 간결히 남긴다.
+5. 비추론(No-Interpolation) 원칙: 영상과 캡션 모두에 없는 재료 계량, 영업시간, 가격, 링크는 절대 일반 상식으로 보충하지 말고 필요 시 "영상 내 미언급"으로 처리한다.
+6. 광고성 멘트, 팔로우/좋아요 유도, 불필요한 감탄사는 제거하고 실질적인 정보만 남긴다.
+7. 카테고리 기준:
    - 개발: 코딩 팁, AI 툴, 단축어, 생산성 워크플로우
    - 진로: 취업, 자소서, 포트폴리오, 면접, 커리어 인사이트
    - 취미: 운동 루틴, 음악, 독서, 패션, 라이프스타일
@@ -291,7 +299,7 @@ def analyze_with_gemini(file_path: str, caption: str) -> ReelAnalysis:
         user_prompt = f"{SYSTEM_PROMPT}\n\n[원본 캡션 참고]\n{caption[:1500]}"
 
         response = gemini_client.models.generate_content(
-            model="gemini-3.8-flash",
+            model="gemini-3.1-flash-lite",
             contents=[uploaded_file, user_prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
