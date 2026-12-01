@@ -34,8 +34,8 @@ async function TodoLoader() {
         status: "completed",
         title: "내 할 일",
         category: "기타",
-        one_liner: "릴스에서 뽑아온 나만의 실행 체크리스트",
-        content_md: "- [ ] 릴스에서 실행할 항목을 드래그해 추가해 보세요",
+        one_liner: "",
+        content_md: "",
         is_user_edited: true,
       })
       .select("*")
