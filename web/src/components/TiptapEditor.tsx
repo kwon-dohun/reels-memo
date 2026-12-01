@@ -20,6 +20,7 @@ import {
   List,
   ListOrdered,
   ListPlus,
+  Pin,
   Quote,
   RotateCw,
   Star,
@@ -293,6 +294,23 @@ export function TiptapEditor({
     }
   }
 
+  async function handleTogglePin() {
+    const next = !reel.is_pinned;
+    const res = await fetch(`/api/reels/${reel.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: versionRef.current,
+        is_pinned: next,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      versionRef.current = data.reel.version;
+      setReel(data.reel);
+    }
+  }
+
   async function handleCopyForNotion() {
     const lines = [
       `# ${title || "제목 없는 메모"}`,
@@ -437,6 +455,23 @@ export function TiptapEditor({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {!isTodoMode && (
+            <button
+              type="button"
+              onClick={handleTogglePin}
+              aria-label="상단 고정"
+              title="상단 고정"
+              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] cursor-pointer"
+            >
+              <Pin
+                className={`w-4 h-4 ${
+                  reel.is_pinned
+                    ? "fill-[#1F4E46] text-[#1F4E46]"
+                    : "text-[#6E6A61]"
+                }`}
+              />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleToggleFavorite}

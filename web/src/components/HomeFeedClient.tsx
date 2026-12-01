@@ -122,6 +122,32 @@ export function HomeFeedClient({
     }
   }
 
+  async function handleTogglePin(
+    id: string,
+    nextValue: boolean,
+    version: number
+  ) {
+    setReels((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, is_pinned: nextValue } : r))
+    );
+    const res = await fetch(`/api/reels/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: version,
+        is_pinned: nextValue,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.reel) {
+        setReels((prev) => prev.map((r) => (r.id === id ? data.reel : r)));
+      }
+    } else {
+      void refreshReels();
+    }
+  }
+
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = newCatName.trim();
@@ -188,9 +214,14 @@ export function HomeFeedClient({
         .filter((r): r is Reel => Boolean(r));
     }
 
-    if (filter === "전체") return reels;
-    if (filter === "즐겨찾기") return reels.filter((r) => r.is_favorite);
-    return reels.filter((r) => r.category === filter);
+    const filtered =
+      filter === "전체"
+        ? reels
+        : filter === "즐겨찾기"
+          ? reels.filter((r) => r.is_favorite)
+          : reels.filter((r) => r.category === filter);
+
+    return [...filtered].sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
   }, [reels, filter, searchHits]);
 
   const filterChips: FilterKey[] = ["전체", "즐겨찾기", ...categories];
@@ -369,6 +400,7 @@ export function HomeFeedClient({
                 reel={reel}
                 onRetried={() => void refreshReels()}
                 onToggleFavorite={handleToggleFavorite}
+                onTogglePin={handleTogglePin}
               />
             ))}
           </div>

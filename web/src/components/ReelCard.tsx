@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AlertCircle, Loader2, RotateCw, Star } from "lucide-react";
+import { AlertCircle, Loader2, Pin, RotateCw, Star } from "lucide-react";
 import type { Reel } from "@/lib/types";
 
 interface ReelCardProps {
   reel: Reel;
   onRetried?: () => void;
   onToggleFavorite?: (id: string, nextValue: boolean, version: number) => void;
+  onTogglePin?: (id: string, nextValue: boolean, version: number) => void;
 }
 
 export function ReelCard({
   reel,
   onRetried,
   onToggleFavorite,
+  onTogglePin,
 }: ReelCardProps) {
   const [retrying, setRetrying] = useState(false);
 
@@ -108,14 +110,39 @@ export function ReelCard({
           <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-[#F1EFEA] text-[#3B3832] border border-[#E6E2D8]">
             {reel.category}
           </span>
+          {reel.is_pinned && (
+            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8]">
+              고정
+            </span>
+          )}
           {reel.platform === "manual" && (
             <span className="text-[11px] font-mono text-[#6E6A61]">메모</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <span className="text-[11px] font-mono text-[#6E6A61]">
             {dateLabel}
           </span>
+          {onTogglePin && (
+            <button
+              type="button"
+              aria-label="상단 고정"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTogglePin(reel.id, !reel.is_pinned, reel.version);
+              }}
+              className="p-1 rounded hover:bg-[#F1EFEA] cursor-pointer"
+            >
+              <Pin
+                className={`w-3.5 h-3.5 ${
+                  reel.is_pinned
+                    ? "fill-[#1F4E46] text-[#1F4E46]"
+                    : "text-[#9C968B]"
+                }`}
+              />
+            </button>
+          )}
           {onToggleFavorite && (
             <button
               type="button"

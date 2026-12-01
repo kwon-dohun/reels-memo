@@ -76,6 +76,7 @@ export interface Reel {
   transcript: string | null;
   is_user_edited: boolean;
   is_favorite: boolean;
+  is_pinned: boolean;
   version: number;
   created_at: string;
   updated_at: string;

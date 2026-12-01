@@ -27,6 +27,7 @@ export async function PATCH(
     content_md?: string;
     tags?: string[];
     is_favorite?: boolean;
+    is_pinned?: boolean;
   };
   try {
     body = await request.json();
@@ -71,6 +72,7 @@ export async function PATCH(
   if (body.content_md !== undefined) updateFields.content_md = body.content_md;
   if (body.tags !== undefined) updateFields.tags = body.tags;
   if (body.is_favorite !== undefined) updateFields.is_favorite = body.is_favorite;
+  if (body.is_pinned !== undefined) updateFields.is_pinned = body.is_pinned;
   if (isContentEdit) updateFields.is_user_edited = true;
 
   const { data: updated, error: updateErr } = await supabase

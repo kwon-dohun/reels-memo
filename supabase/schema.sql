@@ -64,6 +64,7 @@ create table public.reels (
   -- 편집 상태, 낙관적 락, 검색/임베딩
   is_user_edited boolean not null default false,
   is_favorite boolean not null default false,
+  is_pinned boolean not null default false,
   version integer not null default 1,
   search_text text not null default '',
   embedding vector(768),
