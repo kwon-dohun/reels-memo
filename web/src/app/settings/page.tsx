@@ -10,14 +10,16 @@ export const preferredRegion = "icn1";
 
 async function SettingsLoader() {
   const supabase = await createClient();
-  const [{ data: { user } }, { data: profile }] = await Promise.all([
-    supabase.auth.getUser(),
+  const [{ data: claimsData }, { data: profile }] = await Promise.all([
+    supabase.auth.getClaims(),
     supabase.from("profiles").select("ingest_key").maybeSingle(),
   ]);
 
+  const email = (claimsData?.claims?.email as string | undefined) ?? "";
+
   return (
     <SettingsClient
-      email={user?.email ?? ""}
+      email={email}
       initialIngestKey={profile?.ingest_key ?? ""}
     />
   );
