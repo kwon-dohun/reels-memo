@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -25,11 +25,12 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { CATEGORIES, type Category, type Reel } from "@/lib/types";
+import { DEFAULT_CATEGORIES, type Category, type Reel } from "@/lib/types";
 
 interface TiptapEditorProps {
   initialReel: Reel;
   isTodoMode?: boolean;
+  categories?: string[];
 }
 
 type SaveState = "saved" | "saving" | "dirty" | "conflict" | "error";
@@ -43,7 +44,18 @@ interface DraftPayload {
   updatedAt: number;
 }
 
-export function TiptapEditor({ initialReel, isTodoMode = false }: TiptapEditorProps) {
+export function TiptapEditor({
+  initialReel,
+  isTodoMode = false,
+  categories,
+}: TiptapEditorProps) {
+  const categoryOptions = useMemo(() => {
+    const base = categories && categories.length > 0 ? categories : [...DEFAULT_CATEGORIES];
+    if (initialReel.category && !base.includes(initialReel.category)) {
+      return [initialReel.category, ...base];
+    }
+    return base;
+  }, [categories, initialReel.category]);
   const router = useRouter();
   const [reel, setReel] = useState<Reel>(initialReel);
   const [title, setTitle] = useState(initialReel.title ?? "");
@@ -395,7 +407,7 @@ export function TiptapEditor({ initialReel, isTodoMode = false }: TiptapEditorPr
             }}
             className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] text-[#1C1B18] focus:outline-none"
           >
-            {CATEGORIES.map((cat) => (
+            {categoryOptions.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
               </option>

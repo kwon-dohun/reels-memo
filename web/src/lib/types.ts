@@ -1,4 +1,4 @@
-export const CATEGORIES = [
+export const DEFAULT_CATEGORIES = [
   "개발",
   "진로",
   "취미",
@@ -8,7 +8,28 @@ export const CATEGORIES = [
   "기타",
 ] as const;
 
-export type Category = (typeof CATEGORIES)[number];
+export const MAX_CATEGORIES = 15;
+
+export type Category = string;
+
+export function normalizeCategories(cats?: string[] | null): string[] {
+  if (!Array.isArray(cats) || cats.length === 0) {
+    return [...DEFAULT_CATEGORIES];
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of cats) {
+    const trimmed = String(raw ?? "").trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      result.push(trimmed);
+    }
+  }
+  if (!seen.has("기타")) {
+    result.push("기타");
+  }
+  return result.slice(0, MAX_CATEGORIES);
+}
 
 export type ReelPlatform = "instagram" | "youtube" | "manual" | "other";
 export type ReelStatus = "pending" | "processing" | "completed" | "failed";
@@ -64,6 +85,7 @@ export interface Profile {
   id: string;
   display_name: string | null;
   ingest_key: string;
+  categories?: string[];
   created_at: string;
 }
 

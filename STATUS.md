@@ -6,7 +6,8 @@
 - [x] Oracle Cloud Always Free ARM VM (`reels-worker`) 생성, 방화벽 `7860/TCP` 개방, Docker 설치 완료
 - [x] DB 스키마(`supabase/schema.sql`) 및 4대 핵심 알고리즘 설계 확정
 - [x] `worker/` 프로덕션 코드 작성 완료 (`main.py`, `Dockerfile`, `requirements.txt`, `.env.example`)
-- [x] `web/` Next.js App Router + Supabase SSR + 5개 API Route(`/api/ingest`, `/api/search`, `/api/reels/[id]`, `/api/reels/[id]/retry`, `/api/profile/rotate-key`) + 핵심 3화면(홈/상세 Tiptap 편집기/설정) + PWA 매니페스트 구현 및 빌드 검증 완료
+- [x] `web/` Next.js App Router + Supabase SSR + API Route(`/api/ingest`, `/api/search`, `/api/reels/[id]`, `/api/reels/[id]/retry`, `/api/profile/rotate-key`, `/api/profile/categories`, `/api/todo`) + 핵심 UI(홈/상세 Tiptap 편집기/내 할 일/설정) + PWA 매니페스트 구현 및 빌드 검증 완료
+- [x] 유저별 커스텀 카테고리(최대 15개, 삭제 시 `'기타'` 일괄 이동) 및 `gemini-3.1-flash-lite` + `primary_sources` 소스 판별 적용 완료
 
 ## 다음 실행 단계 (우선순위 순)
 

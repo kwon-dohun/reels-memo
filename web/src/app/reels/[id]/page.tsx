@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import type { Reel, RelatedReelHit } from "@/lib/types";
+import { normalizeCategories, type Reel, type RelatedReelHit } from "@/lib/types";
 import { HeaderBar } from "@/components/HeaderBar";
 import { TiptapEditor } from "@/components/TiptapEditor";
 import { RelatedReels } from "@/components/RelatedReels";
@@ -18,14 +18,16 @@ async function ReelDetailLoader({
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: reel }, { data: related }] = await Promise.all([
-    supabase.from("reels").select("*").eq("id", id).maybeSingle(),
-    supabase.rpc("get_related_reels", {
-      target_reel_id: id,
-      min_similarity: 0.72,
-      match_count: 3,
-    }),
-  ]);
+  const [{ data: reel }, { data: related }, { data: profileData }] =
+    await Promise.all([
+      supabase.from("reels").select("*").eq("id", id).maybeSingle(),
+      supabase.rpc("get_related_reels", {
+        target_reel_id: id,
+        min_similarity: 0.72,
+        match_count: 3,
+      }),
+      supabase.from("profiles").select("categories").maybeSingle(),
+    ]);
 
   if (!reel) {
     notFound();
@@ -33,7 +35,10 @@ async function ReelDetailLoader({
 
   return (
     <main className="max-w-3xl mx-auto px-4 pt-5">
-      <TiptapEditor initialReel={reel as Reel} />
+      <TiptapEditor
+        initialReel={reel as Reel}
+        categories={normalizeCategories(profileData?.categories)}
+      />
       <RelatedReels items={(related as RelatedReelHit[]) ?? []} />
     </main>
   );

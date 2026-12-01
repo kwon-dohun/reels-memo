@@ -1,21 +1,35 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Film, Search, X } from "lucide-react";
+import { Film, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { CATEGORIES, type HybridSearchHit, type Reel } from "@/lib/types";
+import { MAX_CATEGORIES, type HybridSearchHit, type Reel } from "@/lib/types";
 import { HeaderBar } from "./HeaderBar";
 import { ReelCard } from "./ReelCard";
 import { BottomIngestBar } from "./BottomIngestBar";
 
-type FilterKey = "전체" | "즐겨찾기" | (typeof CATEGORIES)[number];
+type FilterKey = string;
 
-export function HomeFeedClient({ initialReels }: { initialReels: Reel[] }) {
+interface HomeFeedClientProps {
+  initialReels: Reel[];
+  initialCategories: string[];
+}
+
+export function HomeFeedClient({
+  initialReels,
+  initialCategories,
+}: HomeFeedClientProps) {
   const [reels, setReels] = useState<Reel[]>(initialReels);
+  const [categories, setCategories] = useState<string[]>(initialCategories);
   const [filter, setFilter] = useState<FilterKey>("전체");
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchHits, setSearchHits] = useState<HybridSearchHit[] | null>(null);
+
+  const [editingCats, setEditingCats] = useState(false);
+  const [newCatName, setNewCatName] = useState("");
+  const [catSaving, setCatSaving] = useState(false);
+  const [catError, setCatError] = useState<string | null>(null);
 
   const refreshReels = useCallback(async () => {
     const supabase = createClient();
@@ -30,7 +44,6 @@ export function HomeFeedClient({ initialReels }: { initialReels: Reel[] }) {
     }
   }, []);
 
-  // pending / processing 상태 항목이 있으면 4초마다 자동 폴링
   const hasActiveJobs = useMemo(
     () =>
       reels.some(
@@ -101,6 +114,64 @@ export function HomeFeedClient({ initialReels }: { initialReels: Reel[] }) {
     }
   }
 
+  async function handleAddCategory(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newCatName.trim();
+    if (!trimmed || catSaving) return;
+    setCatSaving(true);
+    setCatError(null);
+    try {
+      const res = await fetch("/api/profile/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatError(data.error || "추가에 실패했습니다.");
+        return;
+      }
+      setCategories(data.categories);
+      setNewCatName("");
+    } finally {
+      setCatSaving(false);
+    }
+  }
+
+  async function handleDeleteCategory(name: string) {
+    if (name === "기타" || catSaving) return;
+    if (
+      !window.confirm(
+        `'${name}' 카테고리를 삭제할까요? 기존 메모들은 '기타'로 이동됩니다.`
+      )
+    ) {
+      return;
+    }
+    setCatSaving(true);
+    setCatError(null);
+    try {
+      const res = await fetch("/api/profile/categories", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatError(data.error || "삭제에 실패했습니다.");
+        return;
+      }
+      setCategories(data.categories);
+      setReels((prev) =>
+        prev.map((r) => (r.category === name ? { ...r, category: "기타" } : r))
+      );
+      if (filter === name) {
+        setFilter("전체");
+      }
+    } finally {
+      setCatSaving(false);
+    }
+  }
+
   const displayedReels = useMemo(() => {
     if (searchHits !== null) {
       const reelMap = new Map(reels.map((r) => [r.id, r]));
@@ -114,7 +185,7 @@ export function HomeFeedClient({ initialReels }: { initialReels: Reel[] }) {
     return reels.filter((r) => r.category === filter);
   }, [reels, filter, searchHits]);
 
-  const filterChips: FilterKey[] = ["전체", "즐겨찾기", ...CATEGORIES];
+  const filterChips: FilterKey[] = ["전체", "즐겨찾기", ...categories];
 
   return (
     <div className="min-h-screen pb-24">
@@ -153,26 +224,104 @@ export function HomeFeedClient({ initialReels }: { initialReels: Reel[] }) {
           </button>
         </form>
 
-        {/* 무채색 카테고리 칩 */}
+        {/* 무채색 동적 카테고리 칩 + 추가/관리 */}
         {searchHits === null && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            {filterChips.map((chip) => {
-              const active = filter === chip;
-              return (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setFilter(chip)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                      ? "bg-[#1C1B18] text-[#F8F7F4]"
-                      : "bg-white border border-[#E6E2D8] text-[#57534A] hover:bg-[#EDEAE2]"
-                  }`}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {filterChips.map((chip) => {
+                const active = filter === chip;
+                const canDelete =
+                  editingCats &&
+                  chip !== "전체" &&
+                  chip !== "즐겨찾기" &&
+                  chip !== "기타";
+                return (
+                  <div key={chip} className="inline-flex items-center shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setFilter(chip)}
+                      className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                        canDelete ? "rounded-l-full" : "rounded-full"
+                      } ${
+                        active
+                          ? "bg-[#1C1B18] text-[#F8F7F4]"
+                          : "bg-white border border-[#E6E2D8] text-[#57534A] hover:bg-[#EDEAE2]"
+                      }`}
+                    >
+                      {chip}
+                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteCategory(chip)}
+                        aria-label={`${chip} 삭제`}
+                        className="px-1.5 py-1.5 rounded-r-full bg-white border border-l-0 border-[#E6E2D8] text-[#6E6A61] hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCats((prev) => !prev);
+                  setCatError(null);
+                }}
+                title="카테고리 추가·삭제"
+                className={`px-2.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
+                  editingCats
+                    ? "bg-[#1F4E46] text-white"
+                    : "bg-white border border-dashed border-[#C9C3B5] text-[#57534A] hover:bg-[#EDEAE2]"
+                }`}
+              >
+                {editingCats ? (
+                  <>
+                    <SlidersHorizontal className="w-3 h-3" />
+                    완료
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" />
+                    카테고리
+                  </>
+                )}
+              </button>
+            </div>
+
+            {editingCats && (
+              <div className="bg-white border border-[#E6E2D8] rounded-xl p-3 space-y-2">
+                <form
+                  onSubmit={handleAddCategory}
+                  className="flex items-center gap-2"
                 >
-                  {chip}
-                </button>
-              );
-            })}
+                  <input
+                    type="text"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    maxLength={20}
+                    placeholder={`새 카테고리 추가 (${categories.length}/${MAX_CATEGORIES})`}
+                    className="flex-1 px-3 py-1.5 text-xs bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg focus:outline-none focus:border-[#1F4E46]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={
+                      catSaving ||
+                      !newCatName.trim() ||
+                      categories.length >= MAX_CATEGORIES
+                    }
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] disabled:opacity-40 cursor-pointer"
+                  >
+                    추가
+                  </button>
+                </form>
+                {catError && (
+                  <p className="text-[11px] text-red-700">{catError}</p>
+                )}
+              </div>
+            )}
           </div>
         )}
 

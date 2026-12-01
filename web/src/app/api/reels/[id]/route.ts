@@ -2,7 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildEmbeddingInput, generateNormalizedEmbedding } from "@/lib/gemini";
-import { CATEGORIES, type Category } from "@/lib/types";
+import { type Category } from "@/lib/types";
 
 export async function PATCH(
   request: NextRequest,
@@ -53,10 +53,7 @@ export async function PATCH(
     return NextResponse.json({ error: "expectedVersion이 필요합니다." }, { status: 400 });
   }
 
-  const nextCategory =
-    body.category && CATEGORIES.includes(body.category)
-      ? body.category
-      : current.category;
+  const nextCategory = body.category?.trim() || current.category;
 
   const isContentEdit =
     body.title !== undefined ||

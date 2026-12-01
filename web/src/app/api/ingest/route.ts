@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeMediaUrl } from "@/lib/url";
-import { CATEGORIES, type Category } from "@/lib/types";
+import { type Category } from "@/lib/types";
 
 const DAILY_INGEST_LIMIT = 30;
 const UUID_RE =
@@ -52,8 +52,7 @@ export async function POST(request: NextRequest) {
 
   // 1) 일반 빈 메모 직접 생성 (릴스 URL 없음)
   if (body.manual) {
-    const category: Category =
-      body.category && CATEGORIES.includes(body.category) ? body.category : "기타";
+    const category: Category = body.category?.trim() || "기타";
     const { data: manualReel, error: insertErr } = await admin
       .from("reels")
       .insert({

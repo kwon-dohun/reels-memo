@@ -11,6 +11,7 @@ create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
   ingest_key uuid not null unique default gen_random_uuid(),
+  categories text[] not null default array['개발', '진로', '취미', '여행', '레시피', '가볼만한곳', '기타'],
   created_at timestamptz not null default now()
 );
 
@@ -53,8 +54,7 @@ create table public.reels (
     check (info_density is null or info_density in ('high', 'medium', 'low_or_meme')),
   entities jsonb not null default '{}'::jsonb,
   title text,
-  category text not null default '기타'
-    check (category in ('개발', '진로', '취미', '여행', '레시피', '가볼만한곳', '기타')),
+  category text not null default '기타',
   one_liner text,
   key_points jsonb not null default '[]'::jsonb,
   content_md text not null default '',          -- 사용자 편집 가능 본문 (AI 초안 → 자유 수정)

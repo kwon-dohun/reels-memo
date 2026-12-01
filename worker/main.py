@@ -35,6 +35,7 @@ COOKIES_PATH = "/app/secrets/cookies.txt"
 MAX_DURATION_SEC = 180
 MAX_FILESIZE_BYTES = 50 * 1024 * 1024  # 50MB
 ZOMBIE_TIMEOUT_MINUTES = 5
+DEFAULT_CATEGORIES = ["개발", "진로", "취미", "여행", "레시피", "가볼만한곳", "기타"]
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
@@ -81,8 +82,8 @@ class ReelAnalysis(BaseModel):
     title: str = Field(
         description="어그로나 해시태그를 제거하고 핵심 주제가 드러나게 다시 쓴 명확한 한국어 제목"
     )
-    category: Literal["개발", "진로", "취미", "여행", "레시피", "가볼만한곳", "기타"] = Field(
-        description="영상 내용에 가장 적합한 단일 카테고리"
+    category: str = Field(
+        description="주어진 유저 카테고리 목록 중 영상 내용에 가장 적합한 정확한 단일 카테고리명"
     )
     one_liner: str = Field(
         description="목록 카드에서 바로 파악할 수 있는 1문장 핵심 요약 (50자 내외)"
@@ -121,15 +122,9 @@ SYSTEM_PROMPT = """
 4. 정보 없음(low_or_meme) 처리: 단순 밈, 감성 브이로그, 개그 등 실용 정보가 없는 영상은 억지로 교훈이나 체크리스트를 지어내지 말고, info_density를 "low_or_meme"으로 지정한 뒤 content_md에 1~2줄 상황 설명만 간결히 남긴다.
 5. 비추론(No-Interpolation) 원칙: 영상과 캡션 모두에 없는 재료 계량, 영업시간, 가격, 링크는 절대 일반 상식으로 보충하지 말고 필요 시 "영상 내 미언급"으로 처리한다.
 6. 광고성 멘트, 팔로우/좋아요 유도, 불필요한 감탄사는 제거하고 실질적인 정보만 남긴다.
-7. 카테고리 기준:
-   - 개발: 코딩 팁, AI 툴, 단축어, 생산성 워크플로우
-   - 진로: 취업, 자소서, 포트폴리오, 면접, 커리어 인사이트
-   - 취미: 운동 루틴, 음악, 독서, 패션, 라이프스타일
-   - 여행: 국내외 코스, 숙소, 항공·교통 팁
-   - 레시피: 요리 재료, 계량, 조리 과정
-   - 가볼만한곳: 특정 식당, 카페, 팝업스토어, 전시 공간
-   - 기타: 위 6개에 속하지 않는 일반 정보
-6. 모든 결과는 자연스럽고 간결한 한국어로 작성한다.
+7. 카테고리 분류: 반드시 아래 유저가 지정한 카테고리 목록 중 정확히 하나만 골라 category에 입력한다. 적합한 항목이 없으면 "기타"를 선택한다.
+   - 허용 카테고리 목록: {user_categories}
+8. 모든 결과는 자연스럽고 간결한 한국어로 작성한다.
 """
 
 
@@ -280,7 +275,29 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
     }
 
 
-def analyze_with_gemini(file_path: str, caption: str) -> ReelAnalysis:
+def get_user_categories(user_id: str) -> list[str]:
+    try:
+        res = (
+            supabase.table("profiles")
+            .select("categories")
+            .eq("id", user_id)
+            .maybe_single()
+            .execute()
+        )
+        cats = (res.data or {}).get("categories")
+        if isinstance(cats, list) and len(cats) > 0:
+            cleaned = [str(c).strip() for c in cats if str(c).strip()]
+            if "기타" not in cleaned:
+                cleaned.append("기타")
+            return cleaned
+    except Exception as e:
+        logger.warning("Failed to fetch user categories for %s: %s", user_id, e)
+    return list(DEFAULT_CATEGORIES)
+
+
+def analyze_with_gemini(
+    file_path: str, caption: str, user_categories: list[str]
+) -> ReelAnalysis:
     uploaded_file = None
     try:
         uploaded_file = gemini_client.files.upload(file=file_path)
@@ -296,7 +313,10 @@ def analyze_with_gemini(file_path: str, caption: str) -> ReelAnalysis:
         else:
             raise WorkerError("LLM_ERROR", "Gemini File API 처리 대기 시간이 초과되었습니다.")
 
-        user_prompt = f"{SYSTEM_PROMPT}\n\n[원본 캡션 참고]\n{caption[:1500]}"
+        prompt_with_cats = SYSTEM_PROMPT.format(
+            user_categories=", ".join(user_categories)
+        )
+        user_prompt = f"{prompt_with_cats}\n\n[원본 캡션 참고]\n{caption[:1500]}"
 
         response = gemini_client.models.generate_content(
             model="gemini-3.1-flash-lite",
@@ -370,8 +390,13 @@ def _process_reel_sync(reel_id: str) -> None:
             }
         ).eq("id", reel_id).execute()
 
+        user_categories = get_user_categories(reel["user_id"])
         meta = download_and_compress_video(reel["source_url"], reel_id)
-        analysis = analyze_with_gemini(meta["file_path"], meta["original_caption"])
+        analysis = analyze_with_gemini(
+            meta["file_path"], meta["original_caption"], user_categories
+        )
+        raw_cat = (analysis.category or "").strip()
+        analysis.category = raw_cat if raw_cat in user_categories else "기타"
         embedding = generate_normalized_embedding(analysis)
 
         # 사용자 편집 보호: is_user_edited = true이면 기존 content_md를 덮어쓰지 않고 하단에 추가
