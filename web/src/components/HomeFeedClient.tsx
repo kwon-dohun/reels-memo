@@ -231,7 +231,7 @@ export function HomeFeedClient({
               if (!e.target.value.trim()) setSearchResults(null);
             }}
             placeholder="키워드 또는 의미로 메모 검색 (예: 릴스 자동화, 파스타 소스)..."
-            className="w-full pl-10 pr-20 py-2.5 text-sm bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46]"
+            className="w-full pl-10 pr-20 py-2.5 text-base sm:text-sm bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46] transition-colors"
           />
           {searchQuery && (
             <button

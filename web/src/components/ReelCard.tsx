@@ -103,7 +103,7 @@ export function ReelCard({
   return (
     <Link
       href={`/reels/${reel.id}`}
-      className="block bg-white border border-[#E6E2D8] hover:border-[#C9C3B5] rounded-xl p-4 transition-colors"
+      className="block bg-white border border-[#E6E2D8] hover:border-[#C9C3B5] active:scale-[0.99] rounded-xl p-4 transition-all duration-150"
     >
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2">
