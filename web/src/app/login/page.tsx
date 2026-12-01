@@ -14,14 +14,13 @@ export default function LoginPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleOAuth(provider: "google" | "kakao") {
+  async function handleGoogleLogin() {
     setError(null);
     const supabase = createClient();
     const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-      provider,
+      provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
-        ...(provider === "kakao" ? { scopes: "profile_nickname" } : {}),
       },
     });
     if (oauthErr) {
@@ -86,20 +85,13 @@ export default function LoginPage() {
         </div>
 
         {/* 소셜 로그인 */}
-        <div className="space-y-2 mb-4">
+        <div className="mb-4">
           <button
             type="button"
-            onClick={() => void handleOAuth("google")}
+            onClick={() => void handleGoogleLogin()}
             className="w-full py-2.5 px-3 text-sm font-medium rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#F8F7F4] text-[#1C1B18] transition-colors cursor-pointer"
           >
             Google로 계속하기
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleOAuth("kakao")}
-            className="w-full py-2.5 px-3 text-sm font-medium rounded-lg bg-[#FEE500] hover:bg-[#F5DC00] text-[#191919] transition-colors cursor-pointer"
-          >
-            카카오로 계속하기
           </button>
         </div>
 
