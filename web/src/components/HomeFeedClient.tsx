@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Film, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { MAX_CATEGORIES, type HybridSearchHit, type Reel } from "@/lib/types";
+import { MAX_CATEGORIES, type Reel } from "@/lib/types";
 import { HeaderBar } from "./HeaderBar";
 import { ReelCard } from "./ReelCard";
 import { BottomIngestBar } from "./BottomIngestBar";
@@ -32,7 +32,7 @@ export function HomeFeedClient({
   const [filter, setFilter] = useState<FilterKey>("전체");
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const [searchHits, setSearchHits] = useState<HybridSearchHit[] | null>(null);
+  const [searchResults, setSearchResults] = useState<Reel[] | null>(null);
 
   const [editingCats, setEditingCats] = useState(false);
   const [newCatName, setNewCatName] = useState("");
@@ -72,7 +72,7 @@ export function HomeFeedClient({
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) {
-      setSearchHits(null);
+      setSearchResults(null);
       return;
     }
     setSearching(true);
@@ -84,7 +84,7 @@ export function HomeFeedClient({
       });
       if (res.ok) {
         const data = await res.json();
-        setSearchHits(data.results ?? []);
+        setSearchResults((data.results as Reel[]) ?? []);
       }
     } finally {
       setSearching(false);
@@ -93,7 +93,7 @@ export function HomeFeedClient({
 
   function clearSearch() {
     setSearchQuery("");
-    setSearchHits(null);
+    setSearchResults(null);
   }
 
   async function handleToggleFavorite(
@@ -207,11 +207,8 @@ export function HomeFeedClient({
   }
 
   const displayedReels = useMemo(() => {
-    if (searchHits !== null) {
-      const reelMap = new Map(reels.map((r) => [r.id, r]));
-      return searchHits
-        .map((hit) => reelMap.get(hit.id))
-        .filter((r): r is Reel => Boolean(r));
+    if (searchResults !== null) {
+      return searchResults;
     }
 
     const filtered =
@@ -222,7 +219,7 @@ export function HomeFeedClient({
           : reels.filter((r) => r.category === filter);
 
     return [...filtered].sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
-  }, [reels, filter, searchHits]);
+  }, [reels, filter, searchResults]);
 
   const filterChips: FilterKey[] = ["전체", "즐겨찾기", ...categories];
 
@@ -239,7 +236,7 @@ export function HomeFeedClient({
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
-              if (!e.target.value.trim()) setSearchHits(null);
+              if (!e.target.value.trim()) setSearchResults(null);
             }}
             placeholder="키워드 또는 의미로 메모 검색 (예: 릴스 자동화, 파스타 소스)..."
             className="w-full pl-10 pr-20 py-2.5 text-sm bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46]"
@@ -264,7 +261,7 @@ export function HomeFeedClient({
         </form>
 
         {/* 무채색 동적 카테고리 칩 + 추가/관리 */}
-        {searchHits === null && (
+        {searchResults === null && (
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               {filterChips.map((chip) => {
@@ -364,7 +361,7 @@ export function HomeFeedClient({
           </div>
         )}
 
-        {searchHits !== null && (
+        {searchResults !== null && (
           <div className="flex items-center justify-between text-xs text-[#6E6A61] px-1">
             <span>하이브리드 검색 결과 {displayedReels.length}건</span>
             <button
@@ -384,7 +381,7 @@ export function HomeFeedClient({
               <Film className="w-5 h-5" />
             </div>
             <p className="text-sm font-medium text-[#1C1B18]">
-              {searchHits !== null
+              {searchResults !== null
                 ? "일치하는 메모가 없습니다."
                 : "아직 저장된 메모가 없습니다."}
             </p>

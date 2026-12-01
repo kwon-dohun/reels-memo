@@ -24,9 +24,11 @@ const TRACKING_PARAMS = new Set([
  */
 export function normalizeMediaUrl(rawUrl: string): NormalizedUrl {
   const trimmed = rawUrl.trim();
+  const urlMatch = trimmed.match(/https?:\/\/[^\s<>"']+/i);
+  const candidate = urlMatch ? urlMatch[0].replace(/[),.;]+$/, "") : trimmed;
   let parsed: URL;
   try {
-    parsed = new URL(trimmed);
+    parsed = new URL(candidate);
   } catch {
     throw new Error("유효한 URL 형식이 아닙니다.");
   }

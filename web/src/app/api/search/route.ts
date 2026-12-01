@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { generateNormalizedEmbedding } from "@/lib/gemini";
+import type { HybridSearchHit, Reel } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
     console.error("Search embedding error (falling back to trgm only):", err);
   }
 
-  const { data, error } = await supabase.rpc("search_reels_hybrid", {
+  const { data: hits, error } = await supabase.rpc("search_reels_hybrid", {
     query_text: query,
     query_embedding: embedding,
     match_count: body.matchCount ?? 20,
@@ -45,5 +46,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({ results: data ?? [] });
+  const hitList = (hits as HybridSearchHit[]) ?? [];
+  if (hitList.length === 0) {
+    return NextResponse.json({ results: [] });
+  }
+
+  const ids = hitList.map((h) => h.id);
+  const { data: rows } = await supabase
+    .from("reels")
+    .select("*")
+    .in("id", ids)
+    .or("canonical_url.is.null,canonical_url.neq.system://todo");
+
+  const rowMap = new Map(((rows as Reel[]) ?? []).map((r) => [r.id, r]));
+  const orderedReels = ids
+    .map((id) => rowMap.get(id))
+    .filter((r): r is Reel => Boolean(r));
+
+  return NextResponse.json({ results: orderedReels });
 }

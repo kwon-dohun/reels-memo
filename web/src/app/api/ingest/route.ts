@@ -182,6 +182,7 @@ export async function POST(request: NextRequest) {
         "X-Worker-Secret": workerSecret,
       },
       body: JSON.stringify({ reel_id: inserted.id }),
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!workerRes.ok) {
