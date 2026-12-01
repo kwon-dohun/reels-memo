@@ -405,7 +405,7 @@ def _process_reel_sync(reel_id: str) -> None:
         if is_user_edited and existing_md.strip():
             final_content_md = (
                 f"{existing_md.rstrip()}\n\n---\n\n"
-                f"### 🔄 재분석 결과\n\n{analysis.content_md}"
+                f"### 재분석 결과\n\n{analysis.content_md}"
             )
         else:
             final_content_md = analysis.content_md

@@ -19,9 +19,13 @@ async function HomeFeedLoader() {
     supabase.from("profiles").select("categories").maybeSingle(),
   ]);
 
+  const reels = (reelsData as Reel[]) ?? [];
+  const feedKey = `${reels.length}:${reels[0]?.id ?? ""}:${reels[0]?.updated_at ?? ""}`;
+
   return (
     <HomeFeedClient
-      initialReels={(reelsData as Reel[]) ?? []}
+      key={feedKey}
+      initialReels={reels}
       initialCategories={normalizeCategories(profileData?.categories)}
     />
   );

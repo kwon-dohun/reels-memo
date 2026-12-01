@@ -45,11 +45,37 @@ interface DraftPayload {
   updatedAt: number;
 }
 
+function readValidDraft(
+  draftKey: string,
+  serverUpdatedAtIso: string,
+  serverContentMd: string
+): DraftPayload | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(draftKey);
+    if (!raw) return null;
+    const draft: DraftPayload = JSON.parse(raw);
+    const serverUpdatedAt = new Date(serverUpdatedAtIso).getTime();
+    if (draft.updatedAt > serverUpdatedAt && draft.content_md !== serverContentMd) {
+      return draft;
+    }
+    localStorage.removeItem(draftKey);
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export function TiptapEditor({
   initialReel,
   isTodoMode = false,
   categories,
 }: TiptapEditorProps) {
+  const draftKey = `draft:${initialReel.id}`;
+  const [initialDraft] = useState<DraftPayload | null>(() =>
+    readValidDraft(draftKey, initialReel.updated_at, initialReel.content_md ?? "")
+  );
+
   const categoryOptions = useMemo(() => {
     const base = categories && categories.length > 0 ? categories : [...DEFAULT_CATEGORIES];
     if (initialReel.category && !base.includes(initialReel.category)) {
@@ -59,13 +85,23 @@ export function TiptapEditor({
   }, [categories, initialReel.category]);
   const router = useRouter();
   const [reel, setReel] = useState<Reel>(initialReel);
-  const [title, setTitle] = useState(initialReel.title ?? "");
-  const [category, setCategory] = useState<Category>(initialReel.category);
-  const [oneLiner, setOneLiner] = useState(initialReel.one_liner ?? "");
-  const [tagsText, setTagsText] = useState((initialReel.tags ?? []).join(", "));
-  const [contentMd, setContentMd] = useState(initialReel.content_md ?? "");
+  const [title, setTitle] = useState(initialDraft?.title ?? initialReel.title ?? "");
+  const [category, setCategory] = useState<Category>(
+    initialDraft?.category ?? initialReel.category
+  );
+  const [oneLiner, setOneLiner] = useState(
+    initialDraft?.one_liner ?? initialReel.one_liner ?? ""
+  );
+  const [tagsText, setTagsText] = useState(
+    initialDraft?.tagsText ?? (initialReel.tags ?? []).join(", ")
+  );
+  const [contentMd, setContentMd] = useState(
+    initialDraft?.content_md ?? initialReel.content_md ?? ""
+  );
 
-  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [saveState, setSaveState] = useState<SaveState>(
+    initialDraft ? "dirty" : "saved"
+  );
   const [copiedNotion, setCopiedNotion] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -73,18 +109,16 @@ export function TiptapEditor({
   const [todoBanner, setTodoBanner] = useState<string | null>(null);
 
   const versionRef = useRef<number>(initialReel.version);
-  const dirtyRef = useRef<boolean>(false);
+  const dirtyRef = useRef<boolean>(Boolean(initialDraft));
   const inFlightRef = useRef<boolean>(false);
   const pendingSaveRef = useRef<boolean>(false);
   const latestPayloadRef = useRef({
-    title: initialReel.title ?? "",
-    category: initialReel.category,
-    one_liner: initialReel.one_liner ?? "",
-    content_md: initialReel.content_md ?? "",
+    title: initialDraft?.title ?? initialReel.title ?? "",
+    category: initialDraft?.category ?? initialReel.category,
+    one_liner: initialDraft?.one_liner ?? initialReel.one_liner ?? "",
+    content_md: initialDraft?.content_md ?? initialReel.content_md ?? "",
     tags: initialReel.tags ?? [],
   });
-
-  const draftKey = `draft:${initialReel.id}`;
 
   const getMarkdownFromEditor = useCallback((ed: ReturnType<typeof useEditor>) => {
     if (!ed) return "";
@@ -106,7 +140,7 @@ export function TiptapEditor({
         bulletListMarker: "-",
       }),
     ],
-    content: initialReel.content_md ?? "",
+    content: initialDraft?.content_md ?? initialReel.content_md ?? "",
     onUpdate: ({ editor: ed }) => {
       const md = getMarkdownFromEditor(ed);
       setContentMd(md);
@@ -248,29 +282,12 @@ export function TiptapEditor({
     };
   }, [reel.id]);
 
-  // 마운트 시 미저장 localStorage 초안 복구 확인
+  // 마운트 시 복구된 초안이 있으면 에디터 내용 동기화
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(draftKey);
-      if (!raw) return;
-      const draft: DraftPayload = JSON.parse(raw);
-      const serverUpdatedAt = new Date(initialReel.updated_at).getTime();
-      if (draft.updatedAt > serverUpdatedAt && draft.content_md !== initialReel.content_md) {
-        setTitle(draft.title);
-        setCategory(draft.category);
-        setOneLiner(draft.one_liner);
-        setTagsText(draft.tagsText);
-        setContentMd(draft.content_md);
-        editor?.commands.setContent(draft.content_md);
-        dirtyRef.current = true;
-        setSaveState("dirty");
-      } else {
-        localStorage.removeItem(draftKey);
-      }
-    } catch {
-      // ignore
+    if (initialDraft && editor) {
+      editor.commands.setContent(initialDraft.content_md);
     }
-  }, [draftKey, editor, initialReel.content_md, initialReel.updated_at]);
+  }, [initialDraft, editor]);
 
   async function handleReloadLatest() {
     router.refresh();
@@ -357,7 +374,8 @@ export function TiptapEditor({
       } catch {
         // ignore
       }
-      window.location.assign("/");
+      router.replace("/");
+      router.refresh();
     }
   }
 
