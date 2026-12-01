@@ -449,9 +449,9 @@ export function TiptapEditor({
         </div>
       )}
 
-      {/* 상단 액션 바 */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      {/* 상단 액션 바 (핵심 액션만 1줄 배치) */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <select
             value={category}
             onChange={(e) => {
@@ -467,19 +467,19 @@ export function TiptapEditor({
               </option>
             ))}
           </select>
-          <span className="text-[11px] font-mono text-[#6E6A61]">
-            {saveLabel} · v{reel.version}
+          <span className="text-[11px] font-mono text-[#6E6A61] truncate">
+            {saveLabel}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {!isTodoMode && (
             <button
               type="button"
               onClick={handleTogglePin}
               aria-label="상단 고정"
               title="상단 고정"
-              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] cursor-pointer"
+              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] active:scale-[0.97] cursor-pointer"
             >
               <Pin
                 className={`w-4 h-4 ${
@@ -494,7 +494,8 @@ export function TiptapEditor({
             type="button"
             onClick={handleToggleFavorite}
             aria-label="즐겨찾기"
-            className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] cursor-pointer"
+            title="즐겨찾기"
+            className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] active:scale-[0.97] cursor-pointer"
           >
             <Star
               className={`w-4 h-4 ${
@@ -508,7 +509,7 @@ export function TiptapEditor({
           <button
             type="button"
             onClick={handleCopyForNotion}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] active:scale-[0.97] whitespace-nowrap cursor-pointer"
           >
             {copiedNotion ? (
               <>
@@ -522,29 +523,6 @@ export function TiptapEditor({
               </>
             )}
           </button>
-
-          {reel.source_url && (
-            <button
-              type="button"
-              onClick={handleReanalyze}
-              disabled={retrying}
-              title="릴스 재분석"
-              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] text-[#57534A] cursor-pointer disabled:opacity-50"
-            >
-              <RotateCw className={`w-4 h-4 ${retrying ? "animate-spin" : ""}`} />
-            </button>
-          )}
-
-          {!isTodoMode && (
-            <button
-              type="button"
-              onClick={handleDelete}
-              title="메모 삭제"
-              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-red-50 text-[#57534A] hover:text-red-700 cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          )}
         </div>
       </div>
 
@@ -687,6 +665,33 @@ export function TiptapEditor({
           />
         </div>
       </div>
+
+      {/* 보조 액션 (재분석 · 삭제) */}
+      {(reel.source_url || !isTodoMode) && (
+        <div className="flex items-center justify-end gap-2 px-1">
+          {reel.source_url && (
+            <button
+              type="button"
+              onClick={handleReanalyze}
+              disabled={retrying}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] text-[#57534A] cursor-pointer disabled:opacity-50"
+            >
+              <RotateCw className={`w-3.5 h-3.5 ${retrying ? "animate-spin" : ""}`} />
+              {retrying ? "재분석 요청 중..." : "AI 재분석"}
+            </button>
+          )}
+          {!isTodoMode && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] hover:bg-red-50 text-[#6E6A61] hover:text-red-700 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              삭제
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 원본 참조 아코디언 (비어 있는 소스는 숨김) */}
       {(reel.transcript?.trim() || reel.original_caption?.trim() || reel.source_url) && (
