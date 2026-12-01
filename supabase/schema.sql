@@ -203,6 +203,7 @@ vec_ranks as (
   from public.reels r
   where r.user_id = auth.uid()
     and r.embedding is not null
+    and (1 - (r.embedding <=> query_embedding)) >= 0.52
   order by r.embedding <=> query_embedding asc
   limit 40
 ),
