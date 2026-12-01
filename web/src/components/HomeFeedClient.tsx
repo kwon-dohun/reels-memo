@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Film, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Film, Search, SlidersHorizontal, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { MAX_CATEGORIES, type Reel } from "@/lib/types";
+import { type Reel } from "@/lib/types";
 import { HeaderBar } from "./HeaderBar";
 import { ReelCard } from "./ReelCard";
 import { BottomIngestBar } from "./BottomIngestBar";
+import { CategoryManagerModal } from "./CategoryManagerModal";
 
 type FilterKey = string;
 
@@ -177,14 +178,8 @@ export function HomeFeedClient({
     }
   }
 
-  async function handleMoveCategory(index: number, direction: -1 | 1) {
-    const targetIdx = index + direction;
-    if (targetIdx < 0 || targetIdx >= categories.length || catSaving) return;
-
-    const next = [...categories];
-    const [moved] = next.splice(index, 1);
-    next.splice(targetIdx, 0, moved);
-
+  async function handleReorderCategories(next: string[]) {
+    const prev = categories;
     setCategories(next);
     setCatError(null);
     setCatSaving(true);
@@ -197,7 +192,7 @@ export function HomeFeedClient({
       const data = await res.json();
       if (!res.ok) {
         setCatError(data.error || "순서 변경에 실패했습니다.");
-        setCategories(categories);
+        setCategories(prev);
         return;
       }
       setCategories(data.categories);
@@ -375,106 +370,19 @@ export function HomeFeedClient({
 
       <BottomIngestBar onIngested={() => void refreshReels()} />
 
-      {/* 카테고리 관리 바텀 시트 / 모달 */}
+      {/* 카테고리 관리 바텀 시트 (드래그 정렬) */}
       {editingCats && (
-        <div
-          className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[1px] flex items-end sm:items-center justify-center"
-          onClick={() => setEditingCats(false)}
-        >
-          <div
-            className="w-full sm:max-w-md bg-[#F8F7F4] border-t sm:border border-[#E6E2D8] rounded-t-2xl sm:rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#1C1B18]">
-                카테고리 관리{" "}
-                <span className="font-mono text-xs font-normal text-[#6E6A61]">
-                  ({categories.length}/{MAX_CATEGORIES})
-                </span>
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEditingCats(false)}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1C1B18] text-white cursor-pointer"
-              >
-                완료
-              </button>
-            </div>
-
-            <form onSubmit={handleAddCategory} className="flex items-center gap-2">
-              <input
-                type="text"
-                value={newCatName}
-                onChange={(e) => setNewCatName(e.target.value)}
-                maxLength={20}
-                placeholder="새 카테고리 이름 입력..."
-                className="flex-1 px-3 py-2 text-base sm:text-xs bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46]"
-              />
-              <button
-                type="submit"
-                disabled={
-                  catSaving ||
-                  !newCatName.trim() ||
-                  categories.length >= MAX_CATEGORIES
-                }
-                className="px-3.5 py-2 text-xs font-medium rounded-xl bg-[#1F4E46] text-white hover:bg-[#183E37] disabled:opacity-40 inline-flex items-center gap-1 shrink-0 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                추가
-              </button>
-            </form>
-
-            {catError && (
-              <p className="text-xs text-red-700 px-1">{catError}</p>
-            )}
-
-            <div className="bg-white border border-[#E6E2D8] rounded-xl divide-y divide-[#F1EFEA] max-h-[50dvh] overflow-y-auto">
-              {categories.map((cat, idx) => (
-                <div
-                  key={cat}
-                  className="flex items-center justify-between px-3.5 py-2.5"
-                >
-                  <span className="text-sm font-medium text-[#1C1B18]">
-                    {cat}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleMoveCategory(idx, -1)}
-                      disabled={idx === 0 || catSaving}
-                      aria-label={`${cat} 위로 이동`}
-                      className="p-2 rounded-lg text-[#57534A] hover:bg-[#F1EFEA] disabled:opacity-25 cursor-pointer"
-                    >
-                      <ChevronUp className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleMoveCategory(idx, 1)}
-                      disabled={idx === categories.length - 1 || catSaving}
-                      aria-label={`${cat} 아래로 이동`}
-                      className="p-2 rounded-lg text-[#57534A] hover:bg-[#F1EFEA] disabled:opacity-25 cursor-pointer"
-                    >
-                      <ChevronDown className="w-4 h-4" />
-                    </button>
-                    {cat !== "기타" ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteCategory(cat)}
-                        disabled={catSaving}
-                        aria-label={`${cat} 삭제`}
-                        className="p-2 rounded-lg text-[#6E6A61] hover:text-red-700 hover:bg-red-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <span className="w-8" />
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <CategoryManagerModal
+          categories={categories}
+          newCatName={newCatName}
+          catSaving={catSaving}
+          catError={catError}
+          onChangeNewCatName={setNewCatName}
+          onAddCategory={handleAddCategory}
+          onReorderCategories={(next) => void handleReorderCategories(next)}
+          onDeleteCategory={(name) => void handleDeleteCategory(name)}
+          onClose={() => setEditingCats(false)}
+        />
       )}
     </div>
   );
