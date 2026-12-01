@@ -175,7 +175,19 @@ def _base_ydl_opts() -> dict:
 
 def _classify_download_error(err_msg: str) -> WorkerError:
     lower = err_msg.lower()
-    if any(k in lower for k in ("login required", "cookies", "private", "sign in", "401", "403")):
+    if any(
+        k in lower
+        for k in (
+            "login required",
+            "cookies",
+            "private",
+            "sign in",
+            "isn't available to everyone",
+            "certain audiences",
+            "401",
+            "403",
+        )
+    ):
         return WorkerError("LOGIN_REQUIRED", f"비공개 계정이거나 로그인이 필요한 영상입니다: {err_msg[:300]}")
     if any(k in lower for k in ("unsupported url", "not a valid url")):
         return WorkerError("INVALID_URL", f"지원하지 않는 URL 형식입니다: {err_msg[:300]}")
