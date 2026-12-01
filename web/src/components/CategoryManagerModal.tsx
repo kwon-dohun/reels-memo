@@ -90,7 +90,7 @@ export function CategoryManagerModal({
             onChange={(e) => onChangeNewCatName(e.target.value)}
             maxLength={20}
             placeholder="새 카테고리 이름 입력..."
-            className="flex-1 px-3 py-2 text-base sm:text-xs bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46]"
+            className="flex-1 min-w-0 px-3 py-2 text-base sm:text-xs bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46]"
           />
           <button
             type="submit"
