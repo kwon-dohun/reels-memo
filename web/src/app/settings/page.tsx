@@ -6,8 +6,6 @@ import { HeaderBar } from "@/components/HeaderBar";
 import { SettingsClient } from "@/components/SettingsClient";
 import { SettingsSkeleton } from "@/components/PageSkeleton";
 
-export const preferredRegion = "icn1";
-
 async function SettingsLoader() {
   const supabase = await createClient();
   const [{ data: claimsData }, { data: profile }] = await Promise.all([

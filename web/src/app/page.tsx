@@ -5,8 +5,6 @@ import { HomeFeedClient } from "@/components/HomeFeedClient";
 import { HeaderBar } from "@/components/HeaderBar";
 import { FeedSkeleton } from "@/components/PageSkeleton";
 
-export const preferredRegion = "icn1";
-
 async function HomeFeedLoader() {
   const supabase = await createClient();
   const [{ data: reelsData }, { data: profileData }] = await Promise.all([

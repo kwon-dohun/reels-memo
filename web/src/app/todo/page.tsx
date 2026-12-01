@@ -2,13 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import type { Reel } from "@/lib/types";
 import { HeaderBar } from "@/components/HeaderBar";
 import { TiptapEditor } from "@/components/TiptapEditor";
 import { DetailSkeleton } from "@/components/PageSkeleton";
-
-export const preferredRegion = "icn1";
 
 async function TodoLoader() {
   const supabase = await createClient();
@@ -21,17 +19,15 @@ async function TodoLoader() {
   let todoReel = existing as Reel | null;
 
   if (!todoReel) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getAuthUserId(supabase);
+    if (!userId) {
       redirect("/login");
     }
 
     const { data: created } = await supabase
       .from("reels")
       .insert({
-        user_id: user.id,
+        user_id: userId,
         source_url: null,
         canonical_url: "system://todo",
         platform: "manual",

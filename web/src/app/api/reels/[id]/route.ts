@@ -1,5 +1,5 @@
 import { after, NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildEmbeddingInput, generateNormalizedEmbedding } from "@/lib/gemini";
 import { type Category } from "@/lib/types";
@@ -10,11 +10,9 @@ export async function PATCH(
 ) {
   const { id } = await context.params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
 
@@ -39,7 +37,7 @@ export async function PATCH(
     .from("reels")
     .select("id, title, category, one_liner, content_md, tags, is_favorite, is_user_edited, version")
     .eq("id", id)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
 
   if (fetchErr || !current) {
@@ -79,7 +77,7 @@ export async function PATCH(
     .from("reels")
     .update(updateFields)
     .eq("id", id)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("version", expectedVersion)
     .select("*")
     .maybeSingle();
@@ -128,7 +126,7 @@ export async function PATCH(
             .from("reels")
             .update({ embedding })
             .eq("id", updated.id)
-            .eq("user_id", user.id);
+            .eq("user_id", userId);
         }
       } catch (err) {
         console.error("Background re-embedding failed:", err);
@@ -145,11 +143,9 @@ export async function DELETE(
 ) {
   const { id } = await context.params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
 
@@ -157,7 +153,7 @@ export async function DELETE(
     .from("reels")
     .delete()
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", userId);
 
   if (error) {
     return NextResponse.json(

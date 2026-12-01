@@ -1,14 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { MAX_CATEGORIES, normalizeCategories } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
 
@@ -30,7 +28,7 @@ export async function POST(request: NextRequest) {
   const { data: profile, error: fetchErr } = await supabase
     .from("profiles")
     .select("categories")
-    .eq("id", user.id)
+    .eq("id", userId)
     .maybeSingle();
 
   if (fetchErr) {
@@ -62,7 +60,7 @@ export async function POST(request: NextRequest) {
   const { error: updateErr } = await supabase
     .from("profiles")
     .update({ categories: next })
-    .eq("id", user.id);
+    .eq("id", userId);
 
   if (updateErr) {
     return NextResponse.json(
@@ -76,11 +74,9 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
 
@@ -102,7 +98,7 @@ export async function DELETE(request: NextRequest) {
   const { data: profile, error: fetchErr } = await supabase
     .from("profiles")
     .select("categories")
-    .eq("id", user.id)
+    .eq("id", userId)
     .maybeSingle();
 
   if (fetchErr) {
@@ -120,7 +116,7 @@ export async function DELETE(request: NextRequest) {
   const { error: moveErr } = await supabase
     .from("reels")
     .update({ category: "기타" })
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("category", name);
 
   if (moveErr) {
@@ -133,7 +129,7 @@ export async function DELETE(request: NextRequest) {
   const { error: updateErr } = await supabase
     .from("profiles")
     .update({ categories: next })
-    .eq("id", user.id);
+    .eq("id", userId);
 
   if (updateErr) {
     return NextResponse.json(

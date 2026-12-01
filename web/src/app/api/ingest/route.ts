@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeMediaUrl } from "@/lib/url";
 import { type Category } from "@/lib/types";
@@ -41,13 +41,10 @@ export async function POST(request: NextRequest) {
     userId = profile.id;
   } else {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    userId = await getAuthUserId(supabase);
+    if (!userId) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     }
-    userId = user.id;
   }
 
   // 1) 일반 빈 메모 직접 생성 (릴스 URL 없음)

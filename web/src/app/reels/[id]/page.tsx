@@ -9,8 +9,6 @@ import { TiptapEditor } from "@/components/TiptapEditor";
 import { RelatedReels } from "@/components/RelatedReels";
 import { DetailSkeleton } from "@/components/PageSkeleton";
 
-export const preferredRegion = "icn1";
-
 async function ReelDetailLoader({
   params,
 }: {

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUserId } from "@/lib/supabase/server";
 
 const STALE_PROCESSING_MS = 5 * 60 * 1000;
 
@@ -9,11 +9,9 @@ export async function POST(
 ) {
   const { id } = await context.params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
 
@@ -21,7 +19,7 @@ export async function POST(
     .from("reels")
     .select("id, source_url, status, processing_started_at")
     .eq("id", id)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
 
   if (error || !reel) {
@@ -53,7 +51,7 @@ export async function POST(
       error_message: null,
     })
     .eq("id", reel.id)
-    .eq("user_id", user.id);
+    .eq("user_id", userId);
 
   if (updateErr) {
     return NextResponse.json(
@@ -73,7 +71,7 @@ export async function POST(
         error_message: "WORKER_URL 또는 WORKER_SECRET 환경변수가 설정되지 않았습니다.",
       })
       .eq("id", reel.id)
-      .eq("user_id", user.id);
+      .eq("user_id", userId);
 
     return NextResponse.json(
       { error: "WORKER_URL 또는 WORKER_SECRET 환경변수가 설정되지 않았습니다." },
@@ -102,7 +100,7 @@ export async function POST(
           error_message: `워커 응답 오류 (${workerRes.status}): ${errText.slice(0, 200)}`,
         })
         .eq("id", reel.id)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
       return NextResponse.json(
         { error: "워커 재실행 요청에 실패했습니다." },
@@ -118,7 +116,7 @@ export async function POST(
         error_message: `워커 연결 실패: ${err instanceof Error ? err.message : "timeout"}`,
       })
       .eq("id", reel.id)
-      .eq("user_id", user.id);
+      .eq("user_id", userId);
 
     return NextResponse.json(
       { error: "워커 서버에 연결할 수 없습니다." },

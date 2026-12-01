@@ -26,3 +26,10 @@ export async function createClient() {
     }
   );
 }
+
+export async function getAuthUserId(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<string | null> {
+  const { data } = await supabase.auth.getClaims();
+  return (data?.claims?.sub as string | undefined) ?? null;
+}

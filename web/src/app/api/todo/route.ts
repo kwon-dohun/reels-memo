@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import type { Reel } from "@/lib/types";
 
 export const TODO_CANONICAL_URL = "system://todo";
@@ -45,25 +45,21 @@ async function getOrCreateTodoReel(
 
 export async function GET() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
 
-  const reel = await getOrCreateTodoReel(supabase, user.id);
+  const reel = await getOrCreateTodoReel(supabase, userId);
   return NextResponse.json({ reel });
 }
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
   }
 
@@ -79,7 +75,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "추가할 내용을 선택해 주세요." }, { status: 400 });
   }
 
-  const todo = await getOrCreateTodoReel(supabase, user.id);
+  const todo = await getOrCreateTodoReel(supabase, userId);
 
   // 여러 줄을 드래그한 경우 각 줄을 체크리스트 항목으로 정리
   const newLines = rawText
@@ -106,7 +102,7 @@ export async function POST(request: NextRequest) {
       is_user_edited: true,
     })
     .eq("id", todo.id)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .select("id, version")
     .single();
 
