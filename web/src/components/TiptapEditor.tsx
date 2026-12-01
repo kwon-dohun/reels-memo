@@ -66,6 +66,28 @@ function readValidDraft(
   return null;
 }
 
+function isBlankManualMemo(
+  isTodoMode: boolean,
+  reel: Reel,
+  payload: {
+    title: string;
+    one_liner: string;
+    content_md: string;
+    tags: string[];
+  }
+): boolean {
+  if (isTodoMode || reel.platform !== "manual") return false;
+  if (reel.is_favorite || reel.is_pinned) return false;
+  const t = payload.title.trim();
+  const hasTitle = t !== "" && t !== "새 메모";
+  return (
+    !hasTitle &&
+    payload.one_liner.trim() === "" &&
+    payload.content_md.trim() === "" &&
+    payload.tags.length === 0
+  );
+}
+
 export function TiptapEditor({
   initialReel,
   isTodoMode = false,
@@ -85,6 +107,10 @@ export function TiptapEditor({
   }, [categories, initialReel.category]);
   const router = useRouter();
   const [reel, setReel] = useState<Reel>(initialReel);
+  const reelRef = useRef<Reel>(initialReel);
+  useEffect(() => {
+    reelRef.current = reel;
+  }, [reel]);
   const [title, setTitle] = useState(initialDraft?.title ?? initialReel.title ?? "");
   const [category, setCategory] = useState<Category>(
     initialDraft?.category ?? initialReel.category
@@ -274,10 +300,13 @@ export function TiptapEditor({
     return () => clearTimeout(timer);
   }, [title, category, oneLiner, contentMd, tagsText, persistChanges]);
 
-  // 3) iOS Safari 백그라운드 전환 시 keepalive flush
+  // 3) iOS Safari 백그라운드 전환 시 keepalive flush + 빈 수동 메모 이탈 시 자동 삭제
   useEffect(() => {
     function handleVisibilityChange() {
       if (document.visibilityState === "hidden" && dirtyRef.current) {
+        if (isBlankManualMemo(isTodoMode, reelRef.current, latestPayloadRef.current)) {
+          return;
+        }
         const payload = latestPayloadRef.current;
         fetch(`/api/reels/${reel.id}`, {
           method: "PATCH",
@@ -294,7 +323,29 @@ export function TiptapEditor({
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [reel.id]);
+  }, [isTodoMode, reel.id]);
+
+  useEffect(() => {
+    const mountedAt = Date.now();
+    return () => {
+      if (Date.now() - mountedAt < 250) return;
+      if (!isBlankManualMemo(isTodoMode, reelRef.current, latestPayloadRef.current)) {
+        return;
+      }
+      dirtyRef.current = false;
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        // ignore
+      }
+      fetch(`/api/reels/${initialReel.id}`, {
+        method: "DELETE",
+        keepalive: true,
+      })
+        .then(() => router.refresh())
+        .catch(() => {});
+    };
+  }, [draftKey, initialReel.id, isTodoMode, router]);
 
   // 마운트 시 복구된 초안이 있으면 에디터 내용 동기화 / 비어 있는 할 일은 실제 체크박스 노드로 초기화
   useEffect(() => {

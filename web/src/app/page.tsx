@@ -17,7 +17,17 @@ async function HomeFeedLoader() {
     supabase.from("profiles").select("categories").maybeSingle(),
   ]);
 
-  const reels = (reelsData as Reel[]) ?? [];
+  const reels = ((reelsData as Reel[]) ?? []).filter((r) => {
+    if (r.platform !== "manual" || r.is_favorite || r.is_pinned) return true;
+    const t = (r.title ?? "").trim();
+    const hasTitle = t !== "" && t !== "새 메모";
+    return (
+      hasTitle ||
+      Boolean(r.one_liner?.trim()) ||
+      Boolean(r.content_md?.trim()) ||
+      (r.tags?.length ?? 0) > 0
+    );
+  });
   const feedKey = `${reels.length}:${reels[0]?.id ?? ""}:${reels[0]?.updated_at ?? ""}`;
 
   return (
