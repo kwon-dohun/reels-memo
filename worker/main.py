@@ -291,7 +291,7 @@ def analyze_with_gemini(file_path: str, caption: str) -> ReelAnalysis:
         user_prompt = f"{SYSTEM_PROMPT}\n\n[원본 캡션 참고]\n{caption[:1500]}"
 
         response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.8-flash",
             contents=[uploaded_file, user_prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
