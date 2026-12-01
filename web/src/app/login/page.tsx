@@ -70,7 +70,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#F8F7F4]">
+    <main className="min-h-[100dvh] flex items-center justify-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-[#F8F7F4]">
       <div className="w-full max-w-sm bg-white border border-[#E6E2D8] rounded-2xl p-6 shadow-xs">
         <div className="flex items-center gap-2.5 mb-6">
           <div className="w-9 h-9 rounded-xl bg-[#1C1B18] text-[#F8F7F4] flex items-center justify-center">
@@ -115,7 +115,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full px-3 py-2 text-sm bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg focus:outline-none focus:border-[#1F4E46]"
+              className="w-full px-3 py-2 text-base sm:text-sm bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg focus:outline-none focus:border-[#1F4E46]"
             />
           </div>
 
@@ -130,7 +130,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="6자 이상"
-              className="w-full px-3 py-2 text-sm bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg focus:outline-none focus:border-[#1F4E46]"
+              className="w-full px-3 py-2 text-base sm:text-sm bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg focus:outline-none focus:border-[#1F4E46]"
             />
           </div>
 
