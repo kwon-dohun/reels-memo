@@ -452,21 +452,23 @@ export function TiptapEditor({
       {/* 상단 액션 바 (핵심 액션만 1줄 배치) */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <select
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value as Category);
-              dirtyRef.current = true;
-              setSaveState("dirty");
-            }}
-            className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] text-[#1C1B18] focus:outline-none"
-          >
-            {categoryOptions.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          {!isTodoMode && (
+            <select
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value as Category);
+                dirtyRef.current = true;
+                setSaveState("dirty");
+              }}
+              className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] text-[#1C1B18] focus:outline-none"
+            >
+              {categoryOptions.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          )}
           <span className="text-[11px] font-mono text-[#6E6A61] truncate">
             {saveLabel}
           </span>
@@ -490,21 +492,23 @@ export function TiptapEditor({
               />
             </button>
           )}
-          <button
-            type="button"
-            onClick={handleToggleFavorite}
-            aria-label="즐겨찾기"
-            title="즐겨찾기"
-            className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] active:scale-[0.97] cursor-pointer"
-          >
-            <Star
-              className={`w-4 h-4 ${
-                reel.is_favorite
-                  ? "fill-[#1C1B18] text-[#1C1B18]"
-                  : "text-[#6E6A61]"
-              }`}
-            />
-          </button>
+          {!isTodoMode && (
+            <button
+              type="button"
+              onClick={handleToggleFavorite}
+              aria-label="즐겨찾기"
+              title="즐겨찾기"
+              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] active:scale-[0.97] cursor-pointer"
+            >
+              <Star
+                className={`w-4 h-4 ${
+                  reel.is_favorite
+                    ? "fill-[#1C1B18] text-[#1C1B18]"
+                    : "text-[#6E6A61]"
+                }`}
+              />
+            </button>
+          )}
 
           <button
             type="button"
@@ -519,7 +523,7 @@ export function TiptapEditor({
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                노션용 복사
+                복사
               </>
             )}
           </button>
@@ -649,21 +653,23 @@ export function TiptapEditor({
 
         <EditorContent editor={editor} />
 
-        {/* 태그 입력 */}
-        <div className="pt-3 border-t border-[#F1EFEA] flex items-center gap-2">
-          <span className="text-xs font-mono text-[#6E6A61] shrink-0">태그</span>
-          <input
-            type="text"
-            value={tagsText}
-            onChange={(e) => {
-              setTagsText(e.target.value);
-              dirtyRef.current = true;
-              setSaveState("dirty");
-            }}
-            placeholder="쉼표로 구분 (예: AI, 단축어, 생산성)"
-            className="w-full text-xs font-mono text-[#3B3832] placeholder:text-[#A8A295] focus:outline-none"
-          />
-        </div>
+        {/* 태그 입력 (일반 메모에만 노출) */}
+        {!isTodoMode && (
+          <div className="pt-3 border-t border-[#F1EFEA] flex items-center gap-2">
+            <span className="text-xs font-mono text-[#6E6A61] shrink-0">태그</span>
+            <input
+              type="text"
+              value={tagsText}
+              onChange={(e) => {
+                setTagsText(e.target.value);
+                dirtyRef.current = true;
+                setSaveState("dirty");
+              }}
+              placeholder="쉼표로 구분 (예: AI, 단축어, 생산성)"
+              className="w-full text-xs font-mono text-[#3B3832] placeholder:text-[#A8A295] focus:outline-none"
+            />
+          </div>
+        )}
       </div>
 
       {/* 보조 액션 (재분석 · 삭제) */}
