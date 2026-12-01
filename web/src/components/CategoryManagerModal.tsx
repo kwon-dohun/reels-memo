@@ -155,7 +155,9 @@ function SortableCategoryRow({
   } = useSortable({ id: cat });
 
   const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Transform.toString(
+      transform ? { ...transform, x: 0 } : null
+    ),
     transition,
   };
 
