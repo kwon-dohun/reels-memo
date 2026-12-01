@@ -107,6 +107,7 @@ export function TiptapEditor({
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [sendingTodo, setSendingTodo] = useState(false);
   const [todoBanner, setTodoBanner] = useState<string | null>(null);
+  const [selectionMode, setSelectionMode] = useState<"none" | "cursor" | "range">("none");
 
   const versionRef = useRef<number>(initialReel.version);
   const dirtyRef = useRef<boolean>(Boolean(initialDraft));
@@ -152,6 +153,16 @@ export function TiptapEditor({
       setContentMd(md);
       dirtyRef.current = true;
       setSaveState("dirty");
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      const { from, to, empty, $from } = ed.state.selection;
+      if (!empty && ed.state.doc.textBetween(from, to, "\n").trim()) {
+        setSelectionMode("range");
+      } else if ($from.parent.textContent.trim()) {
+        setSelectionMode("cursor");
+      } else {
+        setSelectionMode("none");
+      }
     },
   });
 
@@ -564,8 +575,38 @@ export function TiptapEditor({
           className="w-full text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-2 resize-none leading-relaxed"
         />
 
-        {/* Tiptap 툴바 */}
-        {editor && (
+        {/* 에디터 상단 바: 릴스 메모는 직관적인 할 일 전송 바, 빈 메모/할 일은 서식 툴바 */}
+        {editor && !isTodoMode && Boolean(reel.source_url) && (
+          <div className="flex items-center justify-between gap-2 py-2 border-y border-[#F1EFEA]">
+            <span className="text-xs text-[#6E6A61] truncate">
+              {selectionMode === "range"
+                ? "선택한 문장을 보낼 준비가 되었습니다"
+                : selectionMode === "cursor"
+                  ? "현재 줄을 할 일에 추가할 수 있습니다"
+                  : "문장을 탭하거나 드래그해 할 일에 추가하세요"}
+            </span>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleSendToTodo}
+              disabled={sendingTodo || selectionMode === "none"}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-default ${
+                selectionMode === "range"
+                  ? "bg-[#1F4E46] text-white"
+                  : "bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8] hover:bg-[#DFECE8]"
+              }`}
+            >
+              <ListPlus className="w-3.5 h-3.5" />
+              {sendingTodo
+                ? "추가 중"
+                : selectionMode === "range"
+                  ? "선택한 내용 할 일에 추가"
+                  : "이 줄을 할 일에 추가"}
+            </button>
+          </div>
+        )}
+
+        {editor && (isTodoMode || !reel.source_url) && (
           <div className="flex items-center gap-0.5 py-1.5 border-y border-[#F1EFEA] overflow-x-auto no-scrollbar">
             <ToolbarBtn
               active={editor.isActive("heading", { level: 2 })}
@@ -619,13 +660,13 @@ export function TiptapEditor({
             {!isTodoMode && (
               <button
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={handleSendToTodo}
-                disabled={sendingTodo}
-                title="드래그한 문장 또는 현재 줄을 내 할 일에 추가"
-                className="ml-auto shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8] hover:bg-[#DFECE8] active:scale-[0.97] cursor-pointer disabled:opacity-50"
+                disabled={sendingTodo || selectionMode === "none"}
+                className="ml-auto shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8] hover:bg-[#DFECE8] cursor-pointer disabled:opacity-40"
               >
                 <ListPlus className="w-3.5 h-3.5" />
-                {sendingTodo ? "추가 중" : "할 일"}
+                {sendingTodo ? "추가 중" : "할 일 추가"}
               </button>
             )}
           </div>
