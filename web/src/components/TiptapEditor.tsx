@@ -141,13 +141,7 @@ export function TiptapEditor({
         bulletListMarker: "-",
       }),
     ],
-    content:
-      initialDraft?.content_md ??
-      (initialReel.content_md?.trim()
-        ? initialReel.content_md
-        : isTodoMode
-          ? '<ul data-type="taskList"><li data-checked="false"><p></p></li></ul>'
-          : ""),
+    content: initialDraft?.content_md ?? initialReel.content_md ?? "",
     onUpdate: ({ editor: ed }) => {
       const md = getMarkdownFromEditor(ed);
       setContentMd(md);
@@ -299,12 +293,35 @@ export function TiptapEditor({
     };
   }, [reel.id]);
 
-  // 마운트 시 복구된 초안이 있으면 에디터 내용 동기화
+  // 마운트 시 복구된 초안이 있으면 에디터 내용 동기화 / 비어 있는 할 일은 실제 체크박스 노드로 초기화
   useEffect(() => {
-    if (initialDraft && editor) {
+    if (!editor) return;
+    if (initialDraft) {
       editor.commands.setContent(initialDraft.content_md);
+      return;
     }
-  }, [initialDraft, editor]);
+    if (
+      isTodoMode &&
+      (!initialReel.content_md ||
+        initialReel.content_md.replace(/^[-*]\s*\[[ xX]\]\s*$/gm, "").trim() === "")
+    ) {
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          {
+            type: "taskList",
+            content: [
+              {
+                type: "taskItem",
+                attrs: { checked: false },
+                content: [{ type: "paragraph" }],
+              },
+            ],
+          },
+        ],
+      });
+    }
+  }, [initialDraft, editor, isTodoMode, initialReel.content_md]);
 
   async function handleReloadLatest() {
     router.refresh();
