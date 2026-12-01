@@ -11,9 +11,9 @@
 ## 다음 실행 단계 (우선순위 순)
 
 ### Phase 1: Supabase 프로젝트 구축
-- [ ] Supabase 프로젝트 생성 및 `supabase/schema.sql` 적용
-- [ ] Auth 설정 (이메일/비밀번호 또는 Google 로그인) 및 테스트 계정 생성
-- [ ] RLS 권한 격리(IDOR) 및 `rotate_ingest_key()` 동작 확인
+- [x] Supabase 프로젝트 생성 및 `supabase/schema.sql` 적용
+- [x] Auth 설정 (이메일/비밀번호) 및 테스트 계정 생성 검증
+- [x] RLS 권한 격리(IDOR) 및 `rotate_ingest_key()` 동작 확인
 
 ### Phase 2: Oracle Worker (`worker/`) 배포 및 검증
 - [ ] Oracle VM에 `worker/` 배포 (`.env` 작성 후 `docker build` & `docker run --restart unless-stopped`)
@@ -24,5 +24,5 @@
 - [x] API Route 구현: `POST /api/ingest` (URL 정규화, 30건/24h 제한, 워커 202 await), `POST /api/reels/[id]/retry`, `POST /api/search` (임베딩 생성 + `search_reels_hybrid` RPC), `PATCH/DELETE /api/reels/[id]`, `POST /api/profile/rotate-key`
 - [x] 핵심 3화면 구현: 홈(피드/하이브리드 검색/카테고리 칩/하단 URL 바), 상세(Tiptap 편집기 + 800ms 자동저장 + 낙관적 락 + 노션용 복사 + 관련 메모 3개), 설정(`ingest_key` 복사/재발급 + iOS 단축어 가이드)
 - [x] PWA 매니페스트 적용 (`manifest.ts`)
-- [ ] Vercel 배포 및 환경변수 연동
+- [x] Vercel 배포 및 환경변수 연동 (`https://reels-memo.vercel.app`)
 - [ ] iOS 단축어 템플릿 제작 및 친구 3명 온보딩 테스트
