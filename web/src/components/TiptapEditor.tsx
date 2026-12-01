@@ -108,6 +108,7 @@ export function TiptapEditor({
   const [sendingTodo, setSendingTodo] = useState(false);
   const [todoBanner, setTodoBanner] = useState<string | null>(null);
   const [selectionMode, setSelectionMode] = useState<"none" | "cursor" | "range">("none");
+  const [isEditorFocused, setIsEditorFocused] = useState(false);
 
   const versionRef = useRef<number>(initialReel.version);
   const dirtyRef = useRef<boolean>(Boolean(initialDraft));
@@ -148,6 +149,8 @@ export function TiptapEditor({
       dirtyRef.current = true;
       setSaveState("dirty");
     },
+    onFocus: () => setIsEditorFocused(true),
+    onBlur: () => setIsEditorFocused(false),
     onSelectionUpdate: ({ editor: ed }) => {
       const { from, to, empty, $from } = ed.state.selection;
       if (!empty && ed.state.doc.textBetween(from, to, "\n").trim()) {
@@ -706,6 +709,7 @@ export function TiptapEditor({
 
         <div className="relative">
           {isTodoMode &&
+            !isEditorFocused &&
             contentMd.replace(/^[-*]\s*\[[ xX]\]\s*/gm, "").trim() === "" && (
               <span className="pointer-events-none absolute left-7 top-0 text-base leading-[1.7] text-[#A8A295]">
                 할 일을 직접 입력해 보세요
