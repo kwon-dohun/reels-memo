@@ -99,36 +99,38 @@ export function SettingsClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <code className="flex-1 px-3 py-2 text-xs font-mono bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg break-all">
             {ingestKey}
           </code>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="px-3 py-2 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] inline-flex items-center gap-1 shrink-0 cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                복사됨
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" />
-                복사
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleRotate}
-            disabled={rotating}
-            className="px-3 py-2 text-xs font-medium rounded-lg border border-[#E6E2D8] bg-white hover:bg-[#F1EFEA] inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${rotating ? "animate-spin" : ""}`} />
-            재발급
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  복사됨
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  복사
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleRotate}
+              disabled={rotating}
+              className="flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-medium rounded-lg border border-[#E6E2D8] bg-white hover:bg-[#F1EFEA] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${rotating ? "animate-spin" : ""}`} />
+              재발급
+            </button>
+          </div>
         </div>
 
         <div className="bg-[#F8F7F4] border border-[#E6E2D8] rounded-xl p-4 space-y-3 text-xs text-[#3B3832]">
@@ -139,7 +141,7 @@ export function SettingsClient({
             <button
               type="button"
               onClick={handleCopyPrompt}
-              className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] inline-flex items-center gap-1 cursor-pointer"
+              className="shrink-0 whitespace-nowrap px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] inline-flex items-center gap-1 cursor-pointer"
             >
               {copiedPrompt ? (
                 <>
