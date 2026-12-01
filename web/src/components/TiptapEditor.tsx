@@ -1,20 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
 import {
   AlertTriangle,
   Bold,
   Check,
+  CheckSquare,
   Code,
   Copy,
   ExternalLink,
   Heading2,
   List,
   ListOrdered,
+  ListPlus,
   Quote,
   RotateCw,
   Star,
@@ -24,6 +29,7 @@ import { CATEGORIES, type Category, type Reel } from "@/lib/types";
 
 interface TiptapEditorProps {
   initialReel: Reel;
+  isTodoMode?: boolean;
 }
 
 type SaveState = "saved" | "saving" | "dirty" | "conflict" | "error";
@@ -37,7 +43,7 @@ interface DraftPayload {
   updatedAt: number;
 }
 
-export function TiptapEditor({ initialReel }: TiptapEditorProps) {
+export function TiptapEditor({ initialReel, isTodoMode = false }: TiptapEditorProps) {
   const router = useRouter();
   const [reel, setReel] = useState<Reel>(initialReel);
   const [title, setTitle] = useState(initialReel.title ?? "");
@@ -50,6 +56,8 @@ export function TiptapEditor({ initialReel }: TiptapEditorProps) {
   const [copiedNotion, setCopiedNotion] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [sendingTodo, setSendingTodo] = useState(false);
+  const [todoBanner, setTodoBanner] = useState<string | null>(null);
 
   const versionRef = useRef<number>(initialReel.version);
   const dirtyRef = useRef<boolean>(false);
@@ -75,6 +83,8 @@ export function TiptapEditor({ initialReel }: TiptapEditorProps) {
     immediatelyRender: false,
     extensions: [
       StarterKit,
+      TaskList,
+      TaskItem.configure({ nested: true }),
       Markdown.configure({
         html: false,
         tightLists: true,
@@ -303,6 +313,37 @@ export function TiptapEditor({ initialReel }: TiptapEditorProps) {
     }
   }
 
+  async function handleSendToTodo() {
+    if (!editor || sendingTodo) return;
+    const { from, to, empty, $from } = editor.state.selection;
+    const selected = empty
+      ? $from.parent.textContent.trim()
+      : editor.state.doc.textBetween(from, to, "\n").trim();
+
+    if (!selected) {
+      setTodoBanner("추가할 문장을 드래그하거나 줄 위에 커서를 두세요.");
+      setTimeout(() => setTodoBanner(null), 2500);
+      return;
+    }
+
+    setSendingTodo(true);
+    try {
+      const res = await fetch("/api/todo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: selected }),
+      });
+      if (res.ok) {
+        setTodoBanner("내 할 일에 추가했습니다.");
+        setTimeout(() => setTodoBanner(null), 4000);
+      } else {
+        setTodoBanner("추가에 실패했습니다.");
+      }
+    } finally {
+      setSendingTodo(false);
+    }
+  }
+
   const saveLabel =
     saveState === "saving"
       ? "저장 중..."
@@ -411,14 +452,16 @@ export function TiptapEditor({ initialReel }: TiptapEditorProps) {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleDelete}
-            title="메모 삭제"
-            className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-red-50 text-[#57534A] hover:text-red-700 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {!isTodoMode && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              title="메모 삭제"
+              className="p-1.5 rounded-lg bg-white border border-[#E6E2D8] hover:bg-red-50 text-[#57534A] hover:text-red-700 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -501,12 +544,43 @@ export function TiptapEditor({ initialReel }: TiptapEditorProps) {
               <Quote className="w-4 h-4" />
             </ToolbarBtn>
             <ToolbarBtn
+              active={editor.isActive("taskList")}
+              onClick={() => editor.chain().focus().toggleTaskList().run()}
+              label="체크리스트"
+            >
+              <CheckSquare className="w-4 h-4" />
+            </ToolbarBtn>
+            <ToolbarBtn
               active={editor.isActive("codeBlock")}
               onClick={() => editor.chain().focus().toggleCodeBlock().run()}
               label="코드"
             >
               <Code className="w-4 h-4" />
             </ToolbarBtn>
+            {!isTodoMode && (
+              <button
+                type="button"
+                onClick={handleSendToTodo}
+                disabled={sendingTodo}
+                title="드래그한 문장 또는 현재 줄을 내 할 일에 추가"
+                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8] hover:bg-[#DFECE8] cursor-pointer disabled:opacity-50"
+              >
+                <ListPlus className="w-3.5 h-3.5" />
+                {sendingTodo ? "추가 중..." : "+ 할 일에 추가"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {todoBanner && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-lg bg-[#EEF4F2] border border-[#C9DDD8] text-[#1F4E46]">
+            <span>{todoBanner}</span>
+            <Link
+              href="/todo"
+              className="font-semibold underline underline-offset-2 shrink-0"
+            >
+              내 할 일 보기 →
+            </Link>
           </div>
         )}
 

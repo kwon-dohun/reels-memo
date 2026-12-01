@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Film, Settings } from "lucide-react";
+import { CheckSquare, Film, Settings } from "lucide-react";
 
 export function HeaderBar({ rightSlot }: { rightSlot?: React.ReactNode }) {
   return (
@@ -16,8 +16,15 @@ export function HeaderBar({ rightSlot }: { rightSlot?: React.ReactNode }) {
           </span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {rightSlot}
+          <Link
+            href="/todo"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-[#E6E2D8] text-[#1F4E46] hover:bg-[#EDEAE2] transition-colors"
+          >
+            <CheckSquare className="w-3.5 h-3.5" />
+            <span>할 일</span>
+          </Link>
           <Link
             href="/settings"
             aria-label="설정"

@@ -10,6 +10,7 @@ async function HomeFeedLoader() {
   const { data } = await supabase
     .from("reels")
     .select("*")
+    .or("canonical_url.is.null,canonical_url.neq.system://todo")
     .order("created_at", { ascending: false })
     .limit(100);
 
