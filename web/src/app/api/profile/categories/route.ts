@@ -140,3 +140,41 @@ export async function DELETE(request: NextRequest) {
 
   return NextResponse.json({ categories: next });
 }
+
+export async function PATCH(request: NextRequest) {
+  const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
+
+  if (!userId) {
+    return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+  }
+
+  let body: { categories?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "잘못된 JSON 요청입니다." }, { status: 400 });
+  }
+
+  if (!Array.isArray(body.categories)) {
+    return NextResponse.json({ error: "categories 배열이 필요합니다." }, { status: 400 });
+  }
+
+  const next = normalizeCategories(
+    body.categories.map((c) => String(c ?? "").trim()).filter(Boolean)
+  );
+
+  const { error: updateErr } = await supabase
+    .from("profiles")
+    .update({ categories: next })
+    .eq("id", userId);
+
+  if (updateErr) {
+    return NextResponse.json(
+      { error: "카테고리 순서 저장에 실패했습니다.", detail: updateErr.message },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ categories: next });
+}

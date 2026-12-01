@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Film, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Film, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_CATEGORIES, type Reel } from "@/lib/types";
 import { HeaderBar } from "./HeaderBar";
@@ -177,6 +177,35 @@ export function HomeFeedClient({
     }
   }
 
+  async function handleMoveCategory(index: number, direction: -1 | 1) {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= categories.length || catSaving) return;
+
+    const next = [...categories];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIdx, 0, moved);
+
+    setCategories(next);
+    setCatError(null);
+    setCatSaving(true);
+    try {
+      const res = await fetch("/api/profile/categories", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categories: next }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatError(data.error || "순서 변경에 실패했습니다.");
+        setCategories(categories);
+        return;
+      }
+      setCategories(data.categories);
+    } finally {
+      setCatSaving(false);
+    }
+  }
+
   async function handleDeleteCategory(name: string) {
     if (name === "기타" || catSaving) return;
     if (
@@ -333,7 +362,7 @@ export function HomeFeedClient({
             </div>
 
             {editingCats && (
-              <div className="bg-white border border-[#E6E2D8] rounded-xl p-3 space-y-2">
+              <div className="bg-white border border-[#E6E2D8] rounded-xl p-3 space-y-2.5">
                 <form
                   onSubmit={handleAddCategory}
                   className="flex items-center gap-2"
@@ -344,7 +373,7 @@ export function HomeFeedClient({
                     onChange={(e) => setNewCatName(e.target.value)}
                     maxLength={20}
                     placeholder={`새 카테고리 추가 (${categories.length}/${MAX_CATEGORIES})`}
-                    className="flex-1 px-3 py-1.5 text-xs bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg focus:outline-none focus:border-[#1F4E46]"
+                    className="flex-1 px-3 py-1.5 text-base sm:text-xs bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg focus:outline-none focus:border-[#1F4E46]"
                   />
                   <button
                     type="submit"
@@ -353,11 +382,41 @@ export function HomeFeedClient({
                       !newCatName.trim() ||
                       categories.length >= MAX_CATEGORIES
                     }
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] disabled:opacity-40 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] disabled:opacity-40 cursor-pointer shrink-0"
                   >
                     추가
                   </button>
                 </form>
+
+                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#F1EFEA]">
+                  {categories.map((cat, idx) => (
+                    <div
+                      key={cat}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8] text-xs text-[#1C1B18]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleMoveCategory(idx, -1)}
+                        disabled={idx === 0 || catSaving}
+                        aria-label={`${cat} 왼쪽으로 이동`}
+                        className="p-0.5 text-[#6E6A61] hover:text-[#1C1B18] disabled:opacity-25 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                      </button>
+                      <span className="font-medium px-0.5">{cat}</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleMoveCategory(idx, 1)}
+                        disabled={idx === categories.length - 1 || catSaving}
+                        aria-label={`${cat} 오른쪽으로 이동`}
+                        className="p-0.5 text-[#6E6A61] hover:text-[#1C1B18] disabled:opacity-25 cursor-pointer"
+                      >
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
                 {catError && (
                   <p className="text-[11px] text-red-700">{catError}</p>
                 )}
