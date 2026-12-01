@@ -1,19 +1,12 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Reel } from "@/lib/types";
 import { HomeFeedClient } from "@/components/HomeFeedClient";
 
+export const preferredRegion = "icn1";
+
 async function HomeFeedLoader() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
   const { data } = await supabase
     .from("reels")
     .select("*")

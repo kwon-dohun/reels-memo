@@ -1,30 +1,22 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { HeaderBar } from "@/components/HeaderBar";
 import { SettingsClient } from "@/components/SettingsClient";
 
+export const preferredRegion = "icn1";
+
 async function SettingsLoader() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("ingest_key")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: { user } }, { data: profile }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from("profiles").select("ingest_key").maybeSingle(),
+  ]);
 
   return (
     <SettingsClient
-      email={user.email ?? ""}
+      email={user?.email ?? ""}
       initialIngestKey={profile?.ingest_key ?? ""}
     />
   );

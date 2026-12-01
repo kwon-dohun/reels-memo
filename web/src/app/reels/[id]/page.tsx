@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import type { Reel, RelatedReelHit } from "@/lib/types";
 import { HeaderBar } from "@/components/HeaderBar";
 import { TiptapEditor } from "@/components/TiptapEditor";
 import { RelatedReels } from "@/components/RelatedReels";
+
+export const preferredRegion = "icn1";
 
 async function ReelDetailLoader({
   params,
@@ -15,30 +17,19 @@ async function ReelDetailLoader({
 }) {
   const { id } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: reel } = await supabase
-    .from("reels")
-    .select("*")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const [{ data: reel }, { data: related }] = await Promise.all([
+    supabase.from("reels").select("*").eq("id", id).maybeSingle(),
+    supabase.rpc("get_related_reels", {
+      target_reel_id: id,
+      min_similarity: 0.72,
+      match_count: 3,
+    }),
+  ]);
 
   if (!reel) {
     notFound();
   }
-
-  const { data: related } = await supabase.rpc("get_related_reels", {
-    target_reel_id: id,
-    min_similarity: 0.72,
-    match_count: 3,
-  });
 
   return (
     <main className="max-w-3xl mx-auto px-4 pt-5">
