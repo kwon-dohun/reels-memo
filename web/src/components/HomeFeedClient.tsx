@@ -249,7 +249,9 @@ export function HomeFeedClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setCatError(data.error || "자동 재분류에 실패했습니다.");
+        setCatError(
+          data.detail ? `${data.error} (${String(data.detail).slice(0, 120)})` : data.error || "자동 재분류에 실패했습니다."
+        );
         return;
       }
       await refreshReels();
