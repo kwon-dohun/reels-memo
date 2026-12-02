@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import os
+import shutil
 import subprocess
 import time
 from contextlib import asynccontextmanager
@@ -162,14 +163,17 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="ReelsMemo Worker", lifespan=lifespan)
 
 
-def _base_ydl_opts() -> dict:
+def _base_ydl_opts(reel_id: str) -> dict:
     opts: dict = {
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
     }
     if os.path.isfile(COOKIES_PATH):
-        opts["cookiefile"] = COOKIES_PATH
+        tmp_cookies = f"/tmp/{reel_id}_cookies.txt"
+        if not os.path.isfile(tmp_cookies):
+            shutil.copyfile(COOKIES_PATH, tmp_cookies)
+        opts["cookiefile"] = tmp_cookies
     return opts
 
 
@@ -197,7 +201,7 @@ def _classify_download_error(err_msg: str) -> WorkerError:
 def download_and_compress_video(url: str, reel_id: str) -> dict:
     """1) 메타데이터 선조회(180s/50MB 가드) -> 2) <=720p 다운로드 -> 3) ffmpeg 480p 1fps 압축."""
     # Step 1: 메타데이터 선조회
-    probe_opts = _base_ydl_opts()
+    probe_opts = _base_ydl_opts(reel_id)
     try:
         with yt_dlp.YoutubeDL(probe_opts) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -224,7 +228,7 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
     # Step 2: <=720p 우선 다운로드
     raw_template = f"/tmp/{reel_id}_raw.%(ext)s"
     dl_opts = {
-        **_base_ydl_opts(),
+        **_base_ydl_opts(reel_id),
         "outtmpl": raw_template,
         "format": (
             "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/"
