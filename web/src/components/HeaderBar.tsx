@@ -18,7 +18,7 @@ export function HeaderBar({
             <Film className="w-4 h-4" />
           </span>
           <span className="font-bold text-base tracking-tight text-[#1C1B18]">
-            릴스메모
+            비모
           </span>
         </Link>
 

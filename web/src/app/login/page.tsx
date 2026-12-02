@@ -77,9 +77,9 @@ export default function LoginPage() {
             <Film className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight">릴스메모</h1>
+            <h1 className="text-lg font-bold tracking-tight">비모</h1>
             <p className="text-xs text-[#6E6A61]">
-              릴스를 내 AI 마크다운 메모장으로
+              Video + Memo — 릴스를 내 AI 마크다운 메모장으로
             </p>
           </div>
         </div>

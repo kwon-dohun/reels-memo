@@ -62,7 +62,7 @@ export function SettingsClient({
 1. "URL 콘텐츠 가져오기" 동작으로 ${origin}/api/ingest 에 요청을 보내는데, 메소드는 POST로 설정해줘.
 2. 헤더에는 키 이름을 X-Ingest-Key 로 하고 값은 내 개인 키를 넣을 수 있게 만들어줘.
 3. 본문 요청은 JSON 형식으로 설정하고, 텍스트 필드 하나를 추가해서 키 이름은 url, 값은 공유 시트에서 받은 "단축어 입력" 변수를 넣어줘.
-4. 마지막으로 "알림 보기" 동작을 추가해서 "릴스메모 저장 시작됨"이라고 띄워줘.`;
+4. 마지막으로 "알림 보기" 동작을 추가해서 "비모 저장 시작됨"이라고 띄워줘.`;
 
   async function handleCopyPrompt() {
     await navigator.clipboard.writeText(shortcutPrompt);

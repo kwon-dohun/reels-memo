@@ -1,7 +1,7 @@
 # STATUS.md — 현재 진행 상태 및 체크리스트
 
 ## 완료된 항목
-- [x] 제품 기획 및 방향 확정 (`릴스메모`: 1탭 릴스 수집 → 편집 가능한 AI 마크다운 메모장)
+- [x] 제품 기획 및 방향 확정 (`비모 (Vimo)`: Video + Memo — 1탭 릴스 수집 → 편집 가능한 AI 마크다운 메모장)
 - [x] 브랜드/디자인 레퍼런스 확정 (웜 에디토리얼 미니멀리즘, Stitch 시안 2종 확보)
 - [x] Oracle Cloud Always Free ARM VM (`reels-worker`) 생성, 방화벽 `7860/TCP` 개방, Docker 설치 완료
 - [x] DB 스키마(`supabase/schema.sql`) 및 4대 핵심 알고리즘 설계 확정

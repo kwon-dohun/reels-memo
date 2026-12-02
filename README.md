@@ -1,6 +1,6 @@
-# ReelsMemo (릴스메모)
+# Vimo (비모)
 
-> **숏폼 영상을 1탭으로 수집해, 편집 가능한 AI 마크다운 메모장으로 변환하는 개인 지식 워크스페이스**
+> **Video + Memo — 숏폼 영상과 게시물을 1탭으로 수집해, 편집 가능한 AI 마크다운 메모장으로 변환하는 개인 지식 워크스페이스**
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.4-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -13,11 +13,11 @@
 
 ---
 
-## Why ReelsMemo?
+## Why Vimo?
 
 인스타그램 릴스나 유튜브 쇼츠에서 유용한 정보(개발 팁, 커리어, 레시피, 장소 등)를 발견해 기본 '저장' 기능만 눌러두면, 다시 찾기 어렵고 원하는 내용 하나를 확인하려고 30~60초 영상을 끝까지 다시 봐야 합니다.
 
-**ReelsMemo**는 단순 링크 보관함이 아니라 **"AI가 영상 내용을 받아적어 초안을 깔아주는 개인 메모장"**입니다.
+**Vimo (비모)**는 단순 링크 보관함이 아니라 **"AI가 영상 내용을 받아적어 초안을 깔아주는 개인 메모장"**입니다.
 
 - **1탭 백그라운드 수집:** iOS 단축어 공유 시트나 웹 하단 입력 바에서 URL을 넘기면 즉시 `202 Accepted`로 응답하고 백그라운드에서 텍스트 노트로 변환합니다.
 - **읽고 끝나는 요약이 아닌 메모장:** AI가 정리한 마크다운을 Tiptap WYSIWYG 에디터에서 노션처럼 직접 수정·추가하고, 릴스 없이도 일반 빈 메모나 할 일 목록을 작성할 수 있습니다.

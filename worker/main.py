@@ -163,7 +163,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="ReelsMemo Worker", lifespan=lifespan)
+app = FastAPI(title="Vimo Worker", lifespan=lifespan)
 
 
 def _base_ydl_opts(reel_id: str) -> dict:
