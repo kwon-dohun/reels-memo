@@ -24,7 +24,7 @@ const TRACKING_PARAMS = new Set([
  */
 export function normalizeMediaUrl(rawUrl: string): NormalizedUrl {
   const trimmed = rawUrl.trim();
-  const urlMatch = trimmed.match(/https?:\/\/[^\s<>"']+/i);
+  const urlMatch = trimmed.match(/https?:\/\/(?:(?!https?:\/\/)[^\s<>"'])+/i);
   const candidate = urlMatch ? urlMatch[0].replace(/[),.;]+$/, "") : trimmed;
   let parsed: URL;
   try {
