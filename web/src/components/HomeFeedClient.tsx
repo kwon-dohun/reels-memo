@@ -356,26 +356,28 @@ export function HomeFeedClient({
           </button>
         </form>
 
-        {/* 무채색 동적 카테고리 칩 + 관리 버튼 */}
+        {/* 무채색 동적 카테고리 칩 + 고정 관리 버튼 */}
         {searchResults === null && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            {filterChips.map((chip) => {
-              const active = filter === chip;
-              return (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => updateFilter(chip)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                    active
-                      ? "bg-[#1F4E46] text-[#F8F7F4]"
-                      : "bg-white border border-[#E6E2D8] text-[#57534A] hover:bg-[#EDEAE2]"
-                  }`}
-                >
-                  {chip}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2 pb-1">
+            <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {filterChips.map((chip) => {
+                const active = filter === chip;
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => updateFilter(chip)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      active
+                        ? "bg-[#1F4E46] text-[#F8F7F4]"
+                        : "bg-white border border-[#E6E2D8] text-[#57534A] hover:bg-[#EDEAE2]"
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                );
+              })}
+            </div>
 
             <button
               type="button"
