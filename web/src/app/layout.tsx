@@ -9,11 +9,34 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://vimo-memo.vercel.app"),
   title: "비모 (Vimo)",
-  description: "인스타 릴스를 1탭으로 편집 가능한 AI 마크다운 메모장으로 변환합니다.",
+  description: "Video + Memo — 릴스·쇼츠를 1탭으로 편집 가능한 AI 마크다운 메모장으로",
   icons: {
     icon: "/vimo-favicon.png",
     apple: "/apple-icon.png",
+  },
+  openGraph: {
+    title: "비모 (Vimo)",
+    description: "Video + Memo — 릴스·쇼츠를 1탭으로 편집 가능한 AI 마크다운 메모장으로",
+    url: "https://vimo-memo.vercel.app",
+    siteName: "비모 (Vimo)",
+    locale: "ko_KR",
+    type: "website",
+    images: [
+      {
+        url: "/vimo-og.png",
+        width: 1200,
+        height: 630,
+        alt: "비모 (Vimo) 캐릭터",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "비모 (Vimo)",
+    description: "Video + Memo — 릴스·쇼츠를 1탭으로 편집 가능한 AI 마크다운 메모장으로",
+    images: ["/vimo-og.png"],
   },
   appleWebApp: {
     capable: true,

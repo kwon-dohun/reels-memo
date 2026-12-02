@@ -9,7 +9,7 @@
 ![Gemini](https://img.shields.io/badge/Google-Gemini%20AI-4285F4?style=flat-square&logo=google&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
 
-**Live Demo:** [reels-memo.vercel.app](https://reels-memo.vercel.app)
+**Live Demo:** [vimo-memo.vercel.app](https://vimo-memo.vercel.app)
 
 ---
 

@@ -56,7 +56,7 @@ export function SettingsClient({
   }
 
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://reels-memo.vercel.app";
+    typeof window !== "undefined" ? window.location.origin : "https://vimo-memo.vercel.app";
 
   const shortcutPrompt = `공유 시트에서 URL만 입력으로 받아서, 다음 순서대로 실행되는 단축어를 만들어줘.
 1. "URL 콘텐츠 가져오기" 동작으로 ${origin}/api/ingest 에 요청을 보내는데, 메소드는 POST로 설정해줘.
