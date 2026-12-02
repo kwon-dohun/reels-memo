@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { CheckSquare, Film, Settings } from "lucide-react";
+import { CheckSquare, Settings } from "lucide-react";
 
 export function HeaderBar({
   rightSlot,
@@ -14,9 +15,13 @@ export function HeaderBar({
     <header className="sticky top-0 z-30 bg-[#F8F7F4]/80 backdrop-blur-md border-b border-[#E6E2D8]">
       <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-2 group">
-          <span className="w-7 h-7 rounded-lg bg-[#1C1B18] text-[#F8F7F4] flex items-center justify-center">
-            <Film className="w-4 h-4" />
-          </span>
+          <Image
+            src="/icon-512.png"
+            alt="비모"
+            width={28}
+            height={28}
+            className="w-7 h-7 rounded-xl object-cover"
+          />
           <span className="font-bold text-base tracking-tight text-[#1C1B18]">
             비모
           </span>

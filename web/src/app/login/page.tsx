@@ -1,9 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Film } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -72,10 +72,14 @@ export default function LoginPage() {
   return (
     <main className="min-h-[100dvh] flex items-center justify-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-[#F8F7F4]">
       <div className="w-full max-w-sm bg-white border border-[#E6E2D8] rounded-2xl p-6 shadow-xs">
-        <div className="flex items-center gap-2.5 mb-6">
-          <div className="w-9 h-9 rounded-xl bg-[#1C1B18] text-[#F8F7F4] flex items-center justify-center">
-            <Film className="w-5 h-5" />
-          </div>
+        <div className="flex items-center gap-3 mb-6">
+          <Image
+            src="/icon-512.png"
+            alt="비모"
+            width={40}
+            height={40}
+            className="w-10 h-10 rounded-2xl object-cover"
+          />
           <div>
             <h1 className="text-lg font-bold tracking-tight">비모</h1>
             <p className="text-xs text-[#6E6A61]">
