@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -216,6 +217,9 @@ def _resolve_share_url(url: str) -> str:
 
 def download_and_compress_video(url: str, reel_id: str) -> dict:
     """1) 메타데이터 선조회(180s/50MB 가드) -> 2) <=720p 다운로드 -> 3) ffmpeg 480p 1fps 압축."""
+    glued = re.search(r"https?://", url[8:], re.IGNORECASE)
+    if glued:
+        url = url[: 8 + glued.start()]
     url = _resolve_share_url(url)
     # Step 1: 메타데이터 선조회
     probe_opts = _base_ydl_opts(reel_id)
