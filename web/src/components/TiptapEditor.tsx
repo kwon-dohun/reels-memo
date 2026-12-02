@@ -137,6 +137,8 @@ export function TiptapEditor({
   const [isEditorFocused, setIsEditorFocused] = useState(false);
 
   const versionRef = useRef<number>(initialReel.version);
+  const titleRef = useRef<HTMLTextAreaElement | null>(null);
+  const oneLinerRef = useRef<HTMLTextAreaElement | null>(null);
   const dirtyRef = useRef<boolean>(Boolean(initialDraft));
   const inFlightRef = useRef<boolean>(false);
   const pendingSaveRef = useRef<boolean>(false);
@@ -204,6 +206,19 @@ export function TiptapEditor({
       tags: parsedTags,
     };
   }, [title, category, oneLiner, contentMd, tagsText]);
+
+  useEffect(() => {
+    const syncHeights = () => {
+      for (const el of [titleRef.current, oneLinerRef.current]) {
+        if (!el) continue;
+        el.style.height = "auto";
+        el.style.height = `${el.scrollHeight}px`;
+      }
+    };
+    syncHeights();
+    window.addEventListener("resize", syncHeights);
+    return () => window.removeEventListener("resize", syncHeights);
+  }, [title, oneLiner, isTodoMode]);
 
   // 1) localStorage 300ms 백업
   useEffect(() => {
@@ -622,12 +637,11 @@ export function TiptapEditor({
       {/* 메모 본문 카드 */}
       <div className="bg-white border border-[#E6E2D8] rounded-2xl p-5 sm:p-6 space-y-4">
         <textarea
+          ref={titleRef}
           rows={1}
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
-            e.target.style.height = "auto";
-            e.target.style.height = `${e.target.scrollHeight}px`;
             dirtyRef.current = true;
             setSaveState("dirty");
           }}
@@ -637,7 +651,8 @@ export function TiptapEditor({
 
         {!isTodoMode && (
           <textarea
-            rows={2}
+            ref={oneLinerRef}
+            rows={1}
             value={oneLiner}
             onChange={(e) => {
               setOneLiner(e.target.value);
@@ -645,7 +660,7 @@ export function TiptapEditor({
               setSaveState("dirty");
             }}
             placeholder="한 줄 요약..."
-            className="w-full text-base sm:text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-2 resize-none leading-relaxed"
+            className="w-full text-base sm:text-sm text-[#57534A] placeholder:text-[#A8A295] focus:outline-none border-b border-[#F1EFEA] pb-2 resize-none overflow-hidden leading-relaxed"
           />
         )}
 
