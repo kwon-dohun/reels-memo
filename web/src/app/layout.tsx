@@ -11,6 +11,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "비모 (Vimo)",
   description: "인스타 릴스를 1탭으로 편집 가능한 AI 마크다운 메모장으로 변환합니다.",
+  icons: {
+    icon: "/vimo-logo.png",
+    apple: "/apple-icon.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
