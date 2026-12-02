@@ -1,5 +1,6 @@
 import asyncio
 import glob
+import http.cookiejar
 import json
 import logging
 import math
@@ -215,6 +216,73 @@ def _resolve_share_url(url: str) -> str:
     return url
 
 
+def _ig_shortcode_to_id(shortcode: str) -> int:
+    alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    media_id = 0
+    for ch in shortcode:
+        media_id = media_id * 64 + alpha.index(ch)
+    return media_id
+
+
+def _fetch_instagram_photo_post(url: str, reel_id: str) -> dict:
+    """영상 없는 인스타그램 사진/캐러셀(/p/...) 게시물의 이미지와 캡션을 가져온다."""
+    m = re.search(r"/p/([^/?#]+)", url)
+    if not m:
+        raise WorkerError("DOWNLOAD_FAILED", "인스타그램 게시물 코드를 찾을 수 없습니다.")
+
+    mid = _ig_shortcode_to_id(m.group(1))
+    handlers = []
+    if os.path.isfile(COOKIES_PATH):
+        cj = http.cookiejar.MozillaCookieJar(COOKIES_PATH)
+        cj.load(ignore_discard=True, ignore_expires=True)
+        handlers.append(urllib.request.HTTPCookieProcessor(cj))
+    opener = urllib.request.build_opener(*handlers)
+    req = urllib.request.Request(
+        f"https://www.instagram.com/api/v1/media/{mid}/info/",
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "X-IG-App-ID": "936619743392459",
+            "X-Requested-With": "XMLHttpRequest",
+        },
+    )
+    try:
+        data = json.loads(opener.open(req, timeout=15).read().decode("utf-8"))
+        item = (data.get("items") or [None])[0]
+        if not item:
+            raise WorkerError("DOWNLOAD_FAILED", "게시물 정보를 가져오지 못했습니다.")
+    except WorkerError:
+        raise
+    except Exception as e:
+        raise _classify_download_error(str(e)) from e
+
+    carousel = item.get("carousel_media") or [item]
+    image_paths: list[str] = []
+    for idx, media in enumerate(carousel[:10]):
+        cands = (media.get("image_versions2") or {}).get("candidates") or []
+        if not cands:
+            continue
+        img_url = cands[0].get("url")
+        if not img_url:
+            continue
+        img_path = f"/tmp/{reel_id}_img_{idx}.jpg"
+        try:
+            with opener.open(img_url, timeout=15) as resp, open(img_path, "wb") as f:
+                f.write(resp.read())
+            image_paths.append(img_path)
+        except Exception as e:
+            logger.warning("Failed to download carousel image %d for %s: %s", idx, reel_id, e)
+
+    if not image_paths:
+        raise WorkerError("DOWNLOAD_FAILED", "게시물에서 이미지를 추출하지 못했습니다.")
+
+    return {
+        "image_paths": image_paths,
+        "author_name": (item.get("user") or {}).get("username") or "",
+        "original_caption": (item.get("caption") or {}).get("text") or "",
+        "duration_sec": 0,
+    }
+
+
 def download_and_compress_video(url: str, reel_id: str) -> dict:
     """1) 메타데이터 선조회(180s/50MB 가드) -> 2) <=720p 다운로드 -> 3) ffmpeg 480p 1fps 압축."""
     glued = re.search(r"https?://", url[8:], re.IGNORECASE)
@@ -227,6 +295,8 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
         with yt_dlp.YoutubeDL(probe_opts) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as e:
+        if "no video formats found" in str(e).lower() and "/p/" in url:
+            return _fetch_instagram_photo_post(url, reel_id)
         raise _classify_download_error(str(e)) from e
 
     if not info:
@@ -334,22 +404,30 @@ def get_user_categories(user_id: str) -> list[str]:
 
 
 def analyze_with_gemini(
-    file_path: str, caption: str, user_categories: list[str]
+    media: dict, caption: str, user_categories: list[str]
 ) -> ReelAnalysis:
     uploaded_file = None
     try:
-        uploaded_file = gemini_client.files.upload(file=file_path)
-
-        for _ in range(45):
-            file_info = gemini_client.files.get(name=uploaded_file.name)
-            state_name = getattr(file_info.state, "name", str(file_info.state))
-            if state_name == "ACTIVE":
-                break
-            if state_name == "FAILED":
-                raise WorkerError("LLM_ERROR", "Gemini File API 영상 인코딩에 실패했습니다.")
-            time.sleep(1)
+        image_paths = media.get("image_paths")
+        if image_paths:
+            media_parts = []
+            for p in image_paths:
+                with open(p, "rb") as f:
+                    media_parts.append(types.Part.from_bytes(data=f.read(), mime_type="image/jpeg"))
         else:
-            raise WorkerError("LLM_ERROR", "Gemini File API 처리 대기 시간이 초과되었습니다.")
+            uploaded_file = gemini_client.files.upload(file=media["file_path"])
+
+            for _ in range(45):
+                file_info = gemini_client.files.get(name=uploaded_file.name)
+                state_name = getattr(file_info.state, "name", str(file_info.state))
+                if state_name == "ACTIVE":
+                    break
+                if state_name == "FAILED":
+                    raise WorkerError("LLM_ERROR", "Gemini File API 영상 인코딩에 실패했습니다.")
+                time.sleep(1)
+            else:
+                raise WorkerError("LLM_ERROR", "Gemini File API 처리 대기 시간이 초과되었습니다.")
+            media_parts = [uploaded_file]
 
         prompt_with_cats = SYSTEM_PROMPT.format(
             user_categories=", ".join(user_categories)
@@ -358,7 +436,7 @@ def analyze_with_gemini(
 
         response = gemini_client.models.generate_content(
             model="gemini-3.1-flash-lite",
-            contents=[uploaded_file, user_prompt],
+            contents=[*media_parts, user_prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=ReelAnalysis,
@@ -431,7 +509,7 @@ def _process_reel_sync(reel_id: str) -> None:
         user_categories = get_user_categories(reel["user_id"])
         meta = download_and_compress_video(reel["source_url"], reel_id)
         analysis = analyze_with_gemini(
-            meta["file_path"], meta["original_caption"], user_categories
+            meta, meta["original_caption"], user_categories
         )
         raw_cat = (analysis.category or "").strip()
         analysis.category = raw_cat if raw_cat in user_categories else "기타"
