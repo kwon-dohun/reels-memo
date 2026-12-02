@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono } from "next/font/google";
+import { PretendardFont } from "@/components/PretendardFont";
 import "./globals.css";
 
 const geistMono = Geist_Mono({
@@ -30,16 +31,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={`${geistMono.variable} h-full`}>
+    <html
+      lang="ko"
+      style={{ backgroundColor: "#F8F7F4" }}
+      className={`${geistMono.variable} h-full`}
+    >
       <head>
         <link
-          rel="stylesheet"
-          as="style"
+          rel="preconnect"
+          href="https://cdn.jsdelivr.net"
           crossOrigin="anonymous"
-          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
       </head>
       <body className="min-h-full bg-[#F8F7F4] text-[#1C1B18]">
+        <PretendardFont />
         {children}
       </body>
     </html>
