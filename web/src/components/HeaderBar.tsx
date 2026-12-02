@@ -17,11 +17,11 @@ export function HeaderBar({
         <Link href="/" className="flex items-center gap-2 group">
           <span className="w-7 h-7 rounded-xl overflow-hidden shrink-0">
             <Image
-              src="/icon-512.png"
+              src="/vimo-logo.png"
               alt="비모"
               width={28}
               height={28}
-              className="w-full h-full object-cover scale-[1.12]"
+              className="w-full h-full object-cover"
             />
           </span>
           <span className="font-bold text-base tracking-tight text-[#1C1B18]">

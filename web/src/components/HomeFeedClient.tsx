@@ -344,11 +344,11 @@ export function HomeFeedClient({
           <div className="bg-white border border-[#E6E2D8] rounded-2xl p-10 text-center space-y-2.5">
             <div className="w-12 h-12 rounded-2xl overflow-hidden mx-auto">
               <Image
-                src="/icon-512.png"
+                src="/vimo-logo.png"
                 alt="비모"
                 width={48}
                 height={48}
-                className="w-full h-full object-cover scale-[1.12]"
+                className="w-full h-full object-cover"
               />
             </div>
             <p className="text-sm font-medium text-[#1C1B18]">

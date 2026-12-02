@@ -75,11 +75,11 @@ export default function LoginPage() {
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-2xl overflow-hidden shrink-0">
             <Image
-              src="/icon-512.png"
+              src="/vimo-logo.png"
               alt="비모"
               width={40}
               height={40}
-              className="w-full h-full object-cover scale-[1.12]"
+              className="w-full h-full object-cover"
             />
           </div>
           <div>
