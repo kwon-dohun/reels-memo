@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import time
+import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -198,8 +199,24 @@ def _classify_download_error(err_msg: str) -> WorkerError:
     return WorkerError("DOWNLOAD_FAILED", f"영상 다운로드 실패: {err_msg[:300]}")
 
 
+def _resolve_share_url(url: str) -> str:
+    """인스타그램 /share/... 단축 URL을 최종 /reel/... 또는 /p/... URL로 해석한다."""
+    if "instagram.com/share/" not in url and "instagr.am/share/" not in url:
+        return url
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            final_url = resp.geturl()
+            if final_url and ("/reel/" in final_url or "/reels/" in final_url or "/p/" in final_url):
+                return final_url.split("?")[0]
+    except Exception as e:
+        logger.warning("Failed to resolve Instagram share URL %s: %s", url, e)
+    return url
+
+
 def download_and_compress_video(url: str, reel_id: str) -> dict:
     """1) 메타데이터 선조회(180s/50MB 가드) -> 2) <=720p 다운로드 -> 3) ffmpeg 480p 1fps 압축."""
+    url = _resolve_share_url(url)
     # Step 1: 메타데이터 선조회
     probe_opts = _base_ydl_opts(reel_id)
     try:
