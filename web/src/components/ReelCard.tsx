@@ -65,9 +65,9 @@ export function ReelCard({
 
   if (isPending) {
     return (
-      <div className="bg-white border border-[#E6E2D8] rounded-xl p-4 flex items-center justify-between gap-3">
+      <div className="bg-white border border-[#E6E2D8] rounded-2xl p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#EEF4F2] text-[#1F4E46] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#EEF4F2] text-[#1F4E46] flex items-center justify-center shrink-0">
             <Loader2 className="w-4 h-4 animate-spin" />
           </div>
           <div className="min-w-0">
@@ -88,7 +88,7 @@ export function ReelCard({
 
   if (isFailed) {
     return (
-      <div className="bg-white border border-red-200 rounded-xl p-4 flex items-start justify-between gap-3">
+      <div className="bg-white border border-red-200 rounded-2xl p-4 flex items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />
           <div className="min-w-0">
@@ -133,7 +133,7 @@ export function ReelCard({
   return (
     <Link
       href={`/reels/${reel.id}`}
-      className="block bg-white border border-[#E6E2D8] hover:border-[#C9C3B5] active:scale-[0.99] rounded-xl px-3.5 py-2.5 transition-all duration-150"
+      className="block bg-white border border-[#E6E2D8] hover:border-[#C9C3B5] active:scale-[0.99] rounded-2xl px-4 py-3 transition-all duration-150"
     >
       <div className="flex items-center justify-between gap-2 mb-1">
         <div className="flex items-center gap-1.5">

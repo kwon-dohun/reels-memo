@@ -901,9 +901,9 @@ function ToolbarBtn({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+      className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
         active
-          ? "bg-[#1C1B18] text-white"
+          ? "bg-[#1F4E46] text-white"
           : "text-[#57534A] hover:bg-[#F1EFEA]"
       }`}
     >

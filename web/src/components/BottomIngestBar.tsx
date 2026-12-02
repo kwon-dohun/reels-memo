@@ -84,13 +84,13 @@ export function BottomIngestBar({ onIngested }: BottomIngestBarProps) {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="릴스 URL 붙여넣기..."
-            className="flex-1 min-w-0 px-3 py-2 text-base sm:text-sm bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46] transition-colors"
+            className="flex-1 min-w-0 px-3.5 py-2 text-base sm:text-sm bg-white border border-[#E6E2D8] rounded-2xl focus:outline-none focus:border-[#1F4E46] transition-colors"
           />
           <button
             type="submit"
             disabled={submitting || !url.trim()}
             aria-label="릴스 분석 시작"
-            className="px-3 py-2 rounded-xl bg-[#1F4E46] text-white text-sm font-medium hover:bg-[#183E37] active:scale-[0.97] disabled:opacity-40 transition-all duration-150 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="px-3.5 py-2 rounded-2xl bg-[#1F4E46] text-white text-sm font-medium hover:bg-[#183E37] active:scale-[0.97] disabled:opacity-40 transition-all duration-150 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <Send className="w-4 h-4" />
             <span className="hidden sm:inline">
@@ -102,7 +102,7 @@ export function BottomIngestBar({ onIngested }: BottomIngestBarProps) {
             onClick={handleCreateManual}
             disabled={creatingManual}
             title="릴스 없이 빈 메모 작성"
-            className="px-2.5 py-2 rounded-xl bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] active:scale-[0.97] text-[#1C1B18] text-sm font-medium transition-all duration-150 inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="px-3 py-2 rounded-2xl bg-white border border-[#E6E2D8] hover:bg-[#EDEAE2] active:scale-[0.97] text-[#1C1B18] text-sm font-medium transition-all duration-150 inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">빈 메모</span>

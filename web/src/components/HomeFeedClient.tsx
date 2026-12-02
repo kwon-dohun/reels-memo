@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Film, Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { type Reel } from "@/lib/types";
 import { HeaderBar } from "./HeaderBar";
@@ -268,7 +269,7 @@ export function HomeFeedClient({
               if (!e.target.value.trim()) setSearchResults(null);
             }}
             placeholder="키워드 또는 의미로 메모 검색 (예: 릴스 자동화, 파스타 소스)..."
-            className="w-full pl-10 pr-20 py-2.5 text-base sm:text-sm bg-white border border-[#E6E2D8] rounded-xl focus:outline-none focus:border-[#1F4E46] transition-colors"
+            className="w-full pl-10 pr-20 py-2.5 text-base sm:text-sm bg-white border border-[#E6E2D8] rounded-2xl focus:outline-none focus:border-[#1F4E46] transition-colors"
           />
           {searchQuery && (
             <button
@@ -283,7 +284,7 @@ export function HomeFeedClient({
           <button
             type="submit"
             disabled={searching}
-            className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 text-xs font-medium rounded-lg bg-[#F1EFEA] hover:bg-[#E6E2D8] text-[#1C1B18] cursor-pointer"
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 text-xs font-medium rounded-xl bg-[#F1EFEA] hover:bg-[#E6E2D8] text-[#1C1B18] cursor-pointer"
           >
             {searching ? "..." : "검색"}
           </button>
@@ -299,9 +300,9 @@ export function HomeFeedClient({
                   key={chip}
                   type="button"
                   onClick={() => setFilter(chip)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                     active
-                      ? "bg-[#1C1B18] text-[#F8F7F4]"
+                      ? "bg-[#1F4E46] text-[#F8F7F4]"
                       : "bg-white border border-[#E6E2D8] text-[#57534A] hover:bg-[#EDEAE2]"
                   }`}
                 >
@@ -340,9 +341,15 @@ export function HomeFeedClient({
 
         {/* 메모 피드 */}
         {displayedReels.length === 0 ? (
-          <div className="bg-white border border-[#E6E2D8] rounded-2xl p-10 text-center space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-[#F1EFEA] text-[#1C1B18] flex items-center justify-center mx-auto">
-              <Film className="w-5 h-5" />
+          <div className="bg-white border border-[#E6E2D8] rounded-2xl p-10 text-center space-y-2.5">
+            <div className="w-12 h-12 rounded-2xl overflow-hidden mx-auto">
+              <Image
+                src="/icon-512.png"
+                alt="비모"
+                width={48}
+                height={48}
+                className="w-full h-full object-cover scale-[1.12]"
+              />
             </div>
             <p className="text-sm font-medium text-[#1C1B18]">
               {searchResults !== null
