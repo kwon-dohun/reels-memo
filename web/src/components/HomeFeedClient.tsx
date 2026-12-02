@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { type Reel } from "@/lib/types";
@@ -17,13 +17,48 @@ interface HomeFeedClientProps {
   initialCategories: string[];
 }
 
+const FILTER_STORAGE_KEY = "vimo:homeFilter";
+const FILTER_EVENT = "vimo:filter-change";
+
+function subscribeFilter(cb: () => void) {
+  window.addEventListener(FILTER_EVENT, cb);
+  return () => window.removeEventListener(FILTER_EVENT, cb);
+}
+
+function getFilterSnapshot(): string {
+  try {
+    return sessionStorage.getItem(FILTER_STORAGE_KEY) || "전체";
+  } catch {
+    return "전체";
+  }
+}
+
 export function HomeFeedClient({
   initialReels,
   initialCategories,
 }: HomeFeedClientProps) {
   const [reels, setReels] = useState<Reel[]>(initialReels);
   const [categories, setCategories] = useState<string[]>(initialCategories);
-  const [filter, setFilter] = useState<FilterKey>("전체");
+  const rawFilter = useSyncExternalStore(
+    subscribeFilter,
+    getFilterSnapshot,
+    () => "전체"
+  );
+  const filter: FilterKey =
+    rawFilter === "전체" ||
+    rawFilter === "즐겨찾기" ||
+    categories.includes(rawFilter)
+      ? rawFilter
+      : "전체";
+
+  const updateFilter = useCallback((next: FilterKey) => {
+    try {
+      sessionStorage.setItem(FILTER_STORAGE_KEY, next);
+      window.dispatchEvent(new Event(FILTER_EVENT));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<Reel[] | null>(null);
@@ -231,7 +266,7 @@ export function HomeFeedClient({
         prev.map((r) => (r.category === name ? { ...r, category: "기타" } : r))
       );
       if (filter === name) {
-        setFilter("전체");
+        updateFilter("전체");
       }
     } finally {
       setCatSaving(false);
@@ -330,7 +365,7 @@ export function HomeFeedClient({
                 <button
                   key={chip}
                   type="button"
-                  onClick={() => setFilter(chip)}
+                  onClick={() => updateFilter(chip)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                     active
                       ? "bg-[#1F4E46] text-[#F8F7F4]"
