@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AlertCircle, Loader2, Pin, RotateCw, Star } from "lucide-react";
+import { AlertCircle, Loader2, Pin, RotateCw, Star, Trash2 } from "lucide-react";
 import type { Reel } from "@/lib/types";
 
 interface ReelCardProps {
@@ -19,11 +19,12 @@ export function ReelCard({
   onTogglePin,
 }: ReelCardProps) {
   const [retrying, setRetrying] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   async function handleRetry(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (retrying) return;
+    if (retrying || deleting) return;
     setRetrying(true);
     try {
       const res = await fetch(`/api/reels/${reel.id}/retry`, {
@@ -34,6 +35,23 @@ export function ReelCard({
       }
     } finally {
       setRetrying(false);
+    }
+  }
+
+  async function handleDelete(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (deleting || retrying) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/reels/${reel.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        onRetried?.();
+      }
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -87,15 +105,27 @@ export function ReelCard({
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleRetry}
-          disabled={retrying}
-          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] hover:bg-[#EDEAE2] text-[#1C1B18] cursor-pointer disabled:opacity-50"
-        >
-          <RotateCw className={`w-3.5 h-3.5 ${retrying ? "animate-spin" : ""}`} />
-          재시도
-        </button>
+        <div className="shrink-0 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleRetry}
+            disabled={retrying || deleting}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] hover:bg-[#EDEAE2] text-[#1C1B18] cursor-pointer disabled:opacity-50"
+          >
+            <RotateCw className={`w-3.5 h-3.5 ${retrying ? "animate-spin" : ""}`} />
+            재시도
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={retrying || deleting}
+            aria-label="실패한 메모 삭제"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 cursor-pointer disabled:opacity-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            삭제
+          </button>
+        </div>
       </div>
     );
   }
