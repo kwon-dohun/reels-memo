@@ -1,5 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 
+const GEMINI_TEXT_MODEL =
+  process.env.GEMINI_TEXT_MODEL?.trim() || "gemini-3.1-flash-lite";
+
 let aiClient: GoogleGenAI | null = null;
 
 function getGeminiClient(): GoogleGenAI {
@@ -92,7 +95,7 @@ export async function reclassifyMemosWithGemini(
     ].join("\n");
 
     const res = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite",
+      model: GEMINI_TEXT_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",

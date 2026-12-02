@@ -53,7 +53,7 @@
     /tmp/{reel_id}_opt.mp4
   ```
   - 세로 480px + 1fps + 모노 16kHz 오디오로 압축해 한글 자막·음성 인식 손실 없이 용량을 80~90% 절감하고 File API 업로드/인코딩 속도를 단축.
-- Gemini 호출: `gemini-2.5-flash` 기본 해상도 유지 + `thinking_budget=0`으로 추론 출력 토큰 낭비 차단. 분석 종료 후 `finally`에서 Gemini File API 파일 및 `/tmp` 임시 파일 반드시 삭제.
+- Gemini 호출: `gemini-3.1-flash-lite` 기본 해상도 유지 + `thinking_budget=0`으로 추론 출력 토큰 낭비 차단. 분석 종료 후 `finally`에서 Gemini File API 파일 및 `/tmp` 임시 파일 반드시 삭제.
 
 ### 알고리즘 2: 하이브리드 검색 & 유사 메모 연결 (`pg_trgm` + `pgvector` + RRF)
 - 임베딩 모델: `gemini-embedding-001` (`output_dimensionality=768`), 저장 전 L2 정규화 수행.
