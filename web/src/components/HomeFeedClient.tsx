@@ -31,6 +31,8 @@ export function HomeFeedClient({
   const [editingCats, setEditingCats] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [catSaving, setCatSaving] = useState(false);
+  const [reclassifying, setReclassifying] = useState(false);
+  const [catNotice, setCatNotice] = useState<string | null>(null);
   const [catError, setCatError] = useState<string | null>(null);
 
   const refreshReels = useCallback(async () => {
@@ -236,6 +238,33 @@ export function HomeFeedClient({
     }
   }
 
+  async function handleReclassifyMemos() {
+    if (reclassifying || catSaving) return;
+    setReclassifying(true);
+    setCatError(null);
+    setCatNotice(null);
+    try {
+      const res = await fetch("/api/profile/categories/reclassify", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatError(data.error || "자동 재분류에 실패했습니다.");
+        return;
+      }
+      await refreshReels();
+      setCatNotice(
+        data.updatedCount > 0
+          ? `${data.updatedCount}개의 메모를 현재 카테고리에 맞게 다시 분류했습니다.`
+          : "모든 메모가 이미 가장 알맞은 카테고리에 있습니다."
+      );
+    } catch {
+      setCatError("네트워크 오류로 재분류에 실패했습니다.");
+    } finally {
+      setReclassifying(false);
+    }
+  }
+
   const displayedReels = useMemo(() => {
     if (searchResults !== null) {
       return searchResults;
@@ -316,6 +345,7 @@ export function HomeFeedClient({
               onClick={() => {
                 setEditingCats(true);
                 setCatError(null);
+                setCatNotice(null);
               }}
               title="카테고리 추가·순서·삭제"
               className="px-2.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap inline-flex items-center gap-1 shrink-0 bg-white border border-dashed border-[#C9C3B5] text-[#57534A] hover:bg-[#EDEAE2] transition-colors cursor-pointer"
@@ -383,11 +413,14 @@ export function HomeFeedClient({
           categories={categories}
           newCatName={newCatName}
           catSaving={catSaving}
+          reclassifying={reclassifying}
+          catNotice={catNotice}
           catError={catError}
           onChangeNewCatName={setNewCatName}
           onAddCategory={handleAddCategory}
           onReorderCategories={(next) => void handleReorderCategories(next)}
           onDeleteCategory={(name) => void handleDeleteCategory(name)}
+          onReclassify={() => void handleReclassifyMemos()}
           onClose={() => setEditingCats(false)}
         />
       )}

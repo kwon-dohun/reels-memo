@@ -16,18 +16,21 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Menu, Plus, Trash2 } from "lucide-react";
+import { Menu, Plus, Sparkles, Trash2 } from "lucide-react";
 import { MAX_CATEGORIES } from "@/lib/types";
 
 interface CategoryManagerModalProps {
   categories: string[];
   newCatName: string;
   catSaving: boolean;
+  reclassifying: boolean;
+  catNotice: string | null;
   catError: string | null;
   onChangeNewCatName: (v: string) => void;
   onAddCategory: (e: React.FormEvent) => void;
   onReorderCategories: (next: string[]) => void;
   onDeleteCategory: (name: string) => void;
+  onReclassify: () => void;
   onClose: () => void;
 }
 
@@ -35,11 +38,14 @@ export function CategoryManagerModal({
   categories,
   newCatName,
   catSaving,
+  reclassifying,
+  catNotice,
   catError,
   onChangeNewCatName,
   onAddCategory,
   onReorderCategories,
   onDeleteCategory,
+  onReclassify,
   onClose,
 }: CategoryManagerModalProps) {
   const sensors = useSensors(
@@ -67,21 +73,38 @@ export function CategoryManagerModal({
         className="w-full sm:max-w-md bg-[#F8F7F4] border-t sm:border border-[#E6E2D8] rounded-t-2xl sm:rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[#1C1B18]">
             카테고리 관리{" "}
             <span className="font-mono text-xs font-normal text-[#6E6A61]">
               ({categories.length}/{MAX_CATEGORIES})
             </span>
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1C1B18] text-white cursor-pointer"
-          >
-            완료
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onReclassify}
+              disabled={catSaving || reclassifying}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl bg-[#EEF4F2] text-[#1F4E46] border border-[#C9DDD8] hover:bg-[#DFECE8] disabled:opacity-50 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {reclassifying ? "분류 중..." : "AI 자동 재분류"}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#1F4E46] text-white cursor-pointer"
+            >
+              완료
+            </button>
+          </div>
         </div>
+
+        {catNotice && (
+          <p className="text-xs text-[#1F4E46] bg-[#EEF4F2] border border-[#C9DDD8] rounded-xl px-3 py-2">
+            {catNotice}
+          </p>
+        )}
 
         <form onSubmit={onAddCategory} className="flex items-center gap-2">
           <input
