@@ -848,7 +848,11 @@ export function TiptapEditor({
             <div className="px-4 pb-4 pt-2 border-t border-[#F1EFEA] space-y-3">
               {reel.source_url && (
                 <a
-                  href={reel.source_url}
+                  href={
+                    (reel.canonical_url ?? reel.source_url).match(
+                      /https?:\/\/(?:(?!https?:\/\/)[^\s<>"'])+/i
+                    )?.[0] ?? reel.source_url
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs text-[#1F4E46] hover:underline font-medium"
