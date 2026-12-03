@@ -80,4 +80,4 @@
   - 타이핑 300ms마다 `localStorage`(`draft:{reelId}`) 로컬 백업.
   - 입력 중단 800ms 후 자동 저장(Debounce).
   - `document.visibilitychange === 'hidden'` 시 `dirty` 상태면 `fetch(..., { keepalive: true })`로 즉시 flush.
-- 재분석 보호: `is_user_edited = true`인 메모 재분석 시 기존 본문을 덮어쓰지 않고 확인 모달 또는 하단 `--- \n### 🔄 재분석 결과`로 덧붙여(Append) 보호.
+- 재분석 동작: `is_user_edited` 여부와 무관하게 별도 안내 없이 최신 AI 분석 결과로 `title`·`content_md`를 덮어쓴다.

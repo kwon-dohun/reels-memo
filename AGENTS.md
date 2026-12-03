@@ -19,5 +19,5 @@
    - `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `WORKER_SECRET`은 절대 클라이언트 번들(`NEXT_PUBLIC_*`)에 노출하지 마라.
    - 모든 사용자 테이블은 Supabase RLS로 `auth.uid()` 격리를 유지한다.
    - `POST /api/ingest`는 Vercel 서버리스 특성상 오라클 워커의 `202 Accepted` 응답을 반드시 `await`한 뒤 클라이언트에 응답한다.
-4. **사용자 편집 보호:** `is_user_edited = true`인 메모는 재분석 시 기존 `content_md`를 덮어쓰지 않는다.
+4. **재분석 동작:** 재분석 시 별도 확인 모달 없이 최신 AI 분석 결과로 `title`과 `content_md`를 덮어쓴다.
 5. **문서 동기화:** 의미 있는 기능 구현이나 스키마 변경을 마칠 때마다 `STATUS.md`를 최신 상태로 갱신하라.

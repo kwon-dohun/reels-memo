@@ -449,12 +449,6 @@ export function TiptapEditor({
 
   async function handleReanalyze() {
     if (!reel.source_url || retrying) return;
-    if (reel.is_user_edited) {
-      const ok = window.confirm(
-        "직접 편집한 메모입니다. 재분석 시 기존 본문은 유지되고 하단에 새 분석 결과가 추가됩니다. 계속할까요?"
-      );
-      if (!ok) return;
-    }
     setRetrying(true);
     try {
       const res = await fetch(`/api/reels/${reel.id}/retry`, {

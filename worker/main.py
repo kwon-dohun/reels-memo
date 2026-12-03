@@ -545,17 +545,6 @@ def _process_reel_sync(reel_id: str) -> None:
         analysis.category = raw_cat if raw_cat in user_categories else "기타"
         embedding = generate_normalized_embedding(analysis)
 
-        # 사용자 편집 보호: is_user_edited = true이면 기존 content_md를 덮어쓰지 않고 하단에 추가
-        is_user_edited = bool(reel.get("is_user_edited"))
-        existing_md = reel.get("content_md") or ""
-        if is_user_edited and existing_md.strip():
-            final_content_md = (
-                f"{existing_md.rstrip()}\n\n---\n\n"
-                f"### 재분석 결과\n\n{analysis.content_md}"
-            )
-        else:
-            final_content_md = analysis.content_md
-
         update_payload: dict = {
             "status": "completed",
             "completed_at": datetime.now(timezone.utc).isoformat(),
@@ -564,13 +553,14 @@ def _process_reel_sync(reel_id: str) -> None:
             "duration_sec": meta["duration_sec"],
             "info_density": analysis.info_density,
             "entities": analysis.entities.model_dump(),
-            "title": reel["title"] if (is_user_edited and reel.get("title")) else analysis.title,
+            "title": analysis.title,
             "category": analysis.category,
             "one_liner": analysis.one_liner,
             "key_points": analysis.key_points,
-            "content_md": final_content_md,
+            "content_md": analysis.content_md,
             "tags": analysis.tags,
             "transcript": analysis.transcript,
+            "is_user_edited": False,
             "version": int(reel.get("version") or 1) + 1,
         }
         if embedding is not None:
