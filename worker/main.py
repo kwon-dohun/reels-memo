@@ -73,6 +73,14 @@ class ExtractedEntities(BaseModel):
 
 
 class ReelAnalysis(BaseModel):
+    # 0단계: 장면별 핵심 자막·소제목·라벨과 대응 내용 메모 (DB 미저장, 정확도 확보용)
+    scene_notes: list[str] = Field(
+        default_factory=list,
+        description=(
+            "영상의 시간 흐름 및 장면 전환에 따라 화면에 나타나는 핵심 자막·소제목·라벨과 "
+            "그에 대응하는 내용(단계, 재료, 팁, 장소, 항목 등)을 빠짐없이 순서대로 기록한 내부 메모"
+        ),
+    )
     # 1단계: 정보 밀도 & 실제 정보 소스 먼저 판별
     info_density: Literal["high", "medium", "low_or_meme"] = Field(
         description="실용 정보 밀도. 단순 브이로그·밈·감성 영상이면 반드시 low_or_meme"
@@ -121,8 +129,8 @@ SYSTEM_PROMPT = """
 사용자가 30초~1분짜리 영상을 다시 재생하지 않고도 텍스트만으로 모든 핵심 정보와 실행 방법을 바로 확인할 수 있도록 정리하라.
 
 필수 가드레일:
-1. 소스 판별(primary_sources): 영상 화면(자막·장면), 음성(대사), 캡션 3가지 중 실질적인 정보가 담긴 소스만 primary_sources에 먼저 고르고, 해당 소스들을 중복 없이 하나의 완성된 노트로 통합한다.
-2. 멀티모달 충돌 해소: 고유명사, 영문 툴/브랜드명, 명령어, 수치 표기는 음성/TTS 발음보다 화면 자막과 원본 캡션을 최우선으로 신뢰한다.
+1. 소스 판별(primary_sources) 및 장면 메모(scene_notes): 영상 화면(자막·장면), 음성(대사), 캡션 3가지 중 실질적인 정보가 담긴 소스만 primary_sources에 고르고, content_md를 작성하기 전에 scene_notes에 장면별 핵심 화면 자막·소제목·라벨과 대응 내용을 시간순으로 빠짐없이 기록하라. 반복 라운드나 표·분할 화면처럼 같은 소제목·라벨이 여러 번 나오거나 교차 배치된 경우에도 등장 순서대로 임의 구간을 나누지 말고, scene_notes의 라벨·문맥 기준으로 항목을 정확히 묶어 content_md를 구성하라.
+2. 멀티모달 교차 검증 및 충돌 해소: 화면과 원본 캡션 정보를 서로 대조해 한쪽의 누락이나 오매칭을 보정하고, 고유명사, 영문 툴/브랜드명, 명령어, 수치 표기는 음성/TTS 발음보다 화면 자막과 원본 캡션을 최우선으로 신뢰한다.
 3. BGM·노래 가사 제외: 배경음악(BGM)이나 노래만 깔리고 실질적인 음성 설명이 없는 영상은 transcript를 반드시 빈 문자열("")로 반환한다. 노래 가사는 절대 적지 마라.
 4. 정보 없음(low_or_meme) 처리: 단순 밈, 감성 브이로그, 개그 등 실용 정보가 없는 영상은 억지로 교훈이나 체크리스트를 지어내지 말고, info_density를 "low_or_meme"으로 지정한 뒤 content_md에 1~2줄 상황 설명만 간결히 남긴다.
 5. 비추론(No-Interpolation) 원칙: 영상과 캡션 모두에 없는 재료 계량, 영업시간, 가격, 링크는 절대 일반 상식으로 보충하지 말고 필요 시 "영상 내 미언급"으로 처리한다.
@@ -345,7 +353,19 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
     if os.path.getsize(raw_path) > MAX_FILESIZE_BYTES:
         raise WorkerError("MEDIA_TOO_LARGE", "다운로드된 파일 크기가 50MB를 초과했습니다.")
 
-    # Step 3: ffmpeg 경량 트랜스코딩 (세로 480px, 1fps, 모노 16kHz 48kbps)
+    # Step 3: ffmpeg 경량 트랜스코딩 (세로 480px, 60초 이하 2fps / 초과 1fps, 모노 16kHz 48kbps)
+    actual_duration = int(info.get("duration") or duration or 0)
+    if actual_duration <= 0:
+        try:
+            probe = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", raw_path],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10,
+            )
+            if probe.returncode == 0 and probe.stdout.strip():
+                actual_duration = int(float(probe.stdout.strip()))
+        except Exception:
+            pass
+    target_fps = 1 if actual_duration > 60 else 2
     opt_path = f"/tmp/{reel_id}_opt.mp4"
     cmd = [
         "ffmpeg",
@@ -353,7 +373,7 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
         "-i",
         raw_path,
         "-vf",
-        "scale=-2:480,fps=1",
+        f"scale=-2:480,fps={target_fps}",
         "-c:v",
         "libx264",
         "-preset",
@@ -379,7 +399,8 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
         "file_path": final_path,
         "author_name": info.get("uploader") or info.get("channel") or "",
         "original_caption": info.get("description") or info.get("title") or "",
-        "duration_sec": int(info.get("duration") or duration or 0),
+        "duration_sec": actual_duration,
+        "video_fps": target_fps,
     }
 
 
@@ -427,7 +448,16 @@ def analyze_with_gemini(
                 time.sleep(1)
             else:
                 raise WorkerError("LLM_ERROR", "Gemini File API 처리 대기 시간이 초과되었습니다.")
-            media_parts = [uploaded_file]
+            video_fps = int(media.get("video_fps") or 2)
+            media_parts = [
+                types.Part(
+                    file_data=types.FileData(
+                        file_uri=uploaded_file.uri,
+                        mime_type=uploaded_file.mime_type or "video/mp4",
+                    ),
+                    video_metadata=types.VideoMetadata(fps=video_fps),
+                )
+            ]
 
         prompt_with_cats = SYSTEM_PROMPT.format(
             user_categories=", ".join(user_categories)
@@ -441,7 +471,7 @@ def analyze_with_gemini(
                 response_mime_type="application/json",
                 response_schema=ReelAnalysis,
                 temperature=0.2,
-                thinking_config=types.ThinkingConfig(thinking_budget=0),
+                thinking_config=types.ThinkingConfig(thinking_budget=512),
             ),
         )
 

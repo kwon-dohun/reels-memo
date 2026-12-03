@@ -10,7 +10,7 @@
 ## 2. 기술 스택 (임의 변경 금지)
 - **Monorepo:** `web/` (Next.js App Router, TypeScript, Tailwind CSS, Tiptap), `worker/` (Python 3.12, FastAPI, `yt-dlp`, `ffmpeg`, `google-genai`), `supabase/` (SQL)
 - **Deployment:** `web/` → Vercel, `worker/` → Oracle Cloud ARM VM (Docker), DB/Auth → Supabase
-- **AI Model:** 분석 `gemini-3.1-flash-lite` (`thinking_budget=0`), 임베딩 `gemini-embedding-001` (`output_dimensionality=768`)
+- **AI Model:** 분석 `gemini-3.1-flash-lite` (`thinking_budget=512`), 임베딩 `gemini-embedding-001` (`output_dimensionality=768`)
 
 ## 3. 절대 규칙 (Hard Constraints)
 1. **인프라 재구축 금지:** 오라클 클라우드 VM·네트워크·방화벽·Docker 세팅은 이미 100% 완료되어 있다. 서버 초기 세팅 가이드를 다시 제안하지 마라.

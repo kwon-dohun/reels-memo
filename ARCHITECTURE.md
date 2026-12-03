@@ -47,13 +47,13 @@
 - `ffmpeg` 경량화 명령:
   ```bash
   ffmpeg -y -i /tmp/{reel_id}_raw.mp4 \
-    -vf "scale=-2:480,fps=1" \
+    -vf "scale=-2:480,fps={1|2}" \
     -c:v libx264 -preset ultrafast -crf 28 \
     -ac 1 -ar 16000 -b:a 48k \
     /tmp/{reel_id}_opt.mp4
   ```
-  - 세로 480px + 1fps + 모노 16kHz 오디오로 압축해 한글 자막·음성 인식 손실 없이 용량을 80~90% 절감하고 File API 업로드/인코딩 속도를 단축.
-- Gemini 호출: `gemini-3.1-flash-lite` 기본 해상도 유지 + `thinking_budget=0`으로 추론 출력 토큰 낭비 차단. 분석 종료 후 `finally`에서 Gemini File API 파일 및 `/tmp` 임시 파일 반드시 삭제.
+  - 세로 480px + 동적 fps(60초 이하 `2fps`, 60초 초과 `1fps`) + 모노 16kHz 오디오로 압축해 빠른 자막 전환 누락과 긴 영상 토큰 폭증을 동시에 방지하고 File API 업로드/인코딩 속도를 단축.
+- Gemini 호출: `gemini-3.1-flash-lite` 기본 해상도 유지 + `VideoMetadata(fps=target_fps)` + `thinking_budget=512`로 최소 검산 여유를 확보하면서 추론 출력 토큰 낭비 차단. 분석 종료 후 `finally`에서 Gemini File API 파일 및 `/tmp` 임시 파일 반드시 삭제.
 
 ### 알고리즘 2: 하이브리드 검색 & 유사 메모 연결 (`pg_trgm` + `pgvector` + RRF)
 - 임베딩 모델: `gemini-embedding-001` (`output_dimensionality=768`), 저장 전 L2 정규화 수행.
