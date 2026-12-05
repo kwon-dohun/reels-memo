@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Reel } from "@/lib/types";
 
 async function getOrCreateTodoReel(
@@ -17,7 +18,8 @@ async function getOrCreateTodoReel(
     return existing as Reel;
   }
 
-  const { data: created, error } = await supabase
+  const admin = createAdminClient();
+  const { data: created, error } = await admin
     .from("reels")
     .insert({
       user_id: userId,
@@ -120,10 +122,8 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (error) {
-      return NextResponse.json(
-        { error: "할 일 추가에 실패했습니다.", detail: error.message },
-        { status: 500 }
-      );
+      console.error("Todo update error:", error.message);
+      return NextResponse.json({ error: "할 일 추가에 실패했습니다." }, { status: 500 });
     }
 
     if (updated) {

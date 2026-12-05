@@ -359,3 +359,19 @@ create policy "reels_update_own"
 create policy "reels_delete_own"
   on public.reels for delete
   using (auth.uid() = user_id);
+
+-- 컬럼 단위 권한 제한: 클라이언트 JWT로 status/attempt_count/kind/embedding/profiles 임의 변조 차단
+revoke insert, update on public.reels from authenticated;
+grant update (
+  title,
+  category,
+  one_liner,
+  content_md,
+  tags,
+  is_favorite,
+  is_pinned,
+  is_user_edited,
+  version
+) on public.reels to authenticated;
+
+revoke insert, update, delete on public.profiles from authenticated;

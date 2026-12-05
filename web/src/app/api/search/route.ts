@@ -38,10 +38,8 @@ export async function POST(request: NextRequest) {
   });
 
   if (error) {
-    return NextResponse.json(
-      { error: "검색 중 오류가 발생했습니다.", detail: error.message },
-      { status: 500 }
-    );
+    console.error("Search RPC error:", error.message);
+    return NextResponse.json({ error: "검색 중 오류가 발생했습니다." }, { status: 500 });
   }
 
   const hitList = (hits as HybridSearchHit[]) ?? [];

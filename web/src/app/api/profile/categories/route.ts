@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { MAX_CATEGORIES, normalizeCategories } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
@@ -57,16 +58,15 @@ export async function POST(request: NextRequest) {
   const withoutEtc = current.filter((c) => c !== "기타");
   const next = [...withoutEtc, name, "기타"];
 
-  const { error: updateErr } = await supabase
+  const admin = createAdminClient();
+  const { error: updateErr } = await admin
     .from("profiles")
     .update({ categories: next })
     .eq("id", userId);
 
   if (updateErr) {
-    return NextResponse.json(
-      { error: "카테고리 추가에 실패했습니다.", detail: updateErr.message },
-      { status: 500 }
-    );
+    console.error("Category add error:", updateErr.message);
+    return NextResponse.json({ error: "카테고리 추가에 실패했습니다." }, { status: 500 });
   }
 
   return NextResponse.json({ categories: next });
@@ -120,22 +120,22 @@ export async function DELETE(request: NextRequest) {
     .eq("category", name);
 
   if (moveErr) {
+    console.error("Category delete move error:", moveErr.message);
     return NextResponse.json(
-      { error: "기존 메모 이동 중 오류가 발생했습니다.", detail: moveErr.message },
+      { error: "기존 메모 이동 중 오류가 발생했습니다." },
       { status: 500 }
     );
   }
 
-  const { error: updateErr } = await supabase
+  const admin = createAdminClient();
+  const { error: updateErr } = await admin
     .from("profiles")
     .update({ categories: next })
     .eq("id", userId);
 
   if (updateErr) {
-    return NextResponse.json(
-      { error: "카테고리 삭제에 실패했습니다.", detail: updateErr.message },
-      { status: 500 }
-    );
+    console.error("Category delete update error:", updateErr.message);
+    return NextResponse.json({ error: "카테고리 삭제에 실패했습니다." }, { status: 500 });
   }
 
   return NextResponse.json({ categories: next });
@@ -164,16 +164,15 @@ export async function PATCH(request: NextRequest) {
     body.categories.map((c) => String(c ?? "").trim()).filter(Boolean)
   );
 
-  const { error: updateErr } = await supabase
+  const admin = createAdminClient();
+  const { error: updateErr } = await admin
     .from("profiles")
     .update({ categories: next })
     .eq("id", userId);
 
   if (updateErr) {
-    return NextResponse.json(
-      { error: "카테고리 순서 저장에 실패했습니다.", detail: updateErr.message },
-      { status: 500 }
-    );
+    console.error("Category reorder error:", updateErr.message);
+    return NextResponse.json({ error: "카테고리 순서 저장에 실패했습니다." }, { status: 500 });
   }
 
   return NextResponse.json({ categories: next });

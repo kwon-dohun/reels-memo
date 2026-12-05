@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyWorker } from "@/lib/worker";
 
 const STALE_PROCESSING_MS = 5 * 60 * 1000;
@@ -44,7 +45,8 @@ export async function POST(
     }
   }
 
-  const { data: locked, error: updateErr } = await supabase
+  const admin = createAdminClient();
+  const { data: locked, error: updateErr } = await admin
     .from("reels")
     .update({
       status: "pending",
@@ -59,10 +61,8 @@ export async function POST(
     .maybeSingle();
 
   if (updateErr) {
-    return NextResponse.json(
-      { error: "상태 초기화에 실패했습니다.", detail: updateErr.message },
-      { status: 500 }
-    );
+    console.error("Retry status reset error:", updateErr.message);
+    return NextResponse.json({ error: "상태 초기화에 실패했습니다." }, { status: 500 });
   }
 
   if (!locked) {

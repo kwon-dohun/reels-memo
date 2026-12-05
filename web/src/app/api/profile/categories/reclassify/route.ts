@@ -24,10 +24,8 @@ export async function POST() {
   ]);
 
   if (memosErr) {
-    return NextResponse.json(
-      { error: "메모 목록 조회에 실패했습니다.", detail: memosErr.message },
-      { status: 500 }
-    );
+    console.error("Reclassify memo list error:", memosErr.message);
+    return NextResponse.json({ error: "메모 목록 조회에 실패했습니다." }, { status: 500 });
   }
 
   const categories = normalizeCategories(profile?.categories);
@@ -40,13 +38,8 @@ export async function POST() {
   try {
     assignments = await reclassifyMemosWithGemini(targetMemos, categories);
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: "AI 재분류에 실패했습니다.",
-        detail: err instanceof Error ? err.message : "unknown",
-      },
-      { status: 500 }
-    );
+    console.error("Reclassify Gemini error:", err);
+    return NextResponse.json({ error: "AI 재분류에 실패했습니다." }, { status: 500 });
   }
 
   // 변경된 카테고리별로 그룹핑해 일괄 UPDATE (쿼리 수 최소화)

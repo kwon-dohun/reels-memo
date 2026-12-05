@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
 
   const ingestKey = request.headers.get("x-ingest-key")?.trim();
   const supabase = await createClient();
-  let db: ReturnType<typeof createAdminClient> | typeof supabase = supabase;
+  const db = createAdminClient();
   let userId: string | null = null;
 
   if (ingestKey) {
@@ -33,8 +33,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "유효하지 않은 X-Ingest-Key입니다." }, { status: 401 });
     }
     const keyHash = createHash("sha256").update(ingestKey.toLowerCase()).digest("hex");
-    const admin = createAdminClient();
-    const { data: profile, error: profileErr } = await admin
+    const { data: profile, error: profileErr } = await db
       .from("profiles")
       .select("id")
       .eq("ingest_key_hash", keyHash)
@@ -44,7 +43,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "인증되지 않은 X-Ingest-Key입니다." }, { status: 401 });
     }
     userId = profile.id;
-    db = admin;
   } else {
     userId = await getAuthUserId(supabase);
     if (!userId) {
@@ -73,10 +71,8 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (insertErr || !manualReel) {
-      return NextResponse.json(
-        { error: "메모 생성에 실패했습니다.", detail: insertErr?.message },
-        { status: 500 }
-      );
+      console.error("Manual memo insert error:", insertErr?.message);
+      return NextResponse.json({ error: "메모 생성에 실패했습니다." }, { status: 500 });
     }
 
     return NextResponse.json({ status: "created", reel: manualReel }, { status: 201 });
@@ -154,10 +150,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ status: "duplicate", reel: raceExisting }, { status: 200 });
       }
     }
-    return NextResponse.json(
-      { error: "메모 저장에 실패했습니다.", detail: insertErr.message },
-      { status: 500 }
-    );
+    console.error("Reel insert error:", insertErr.message);
+    return NextResponse.json({ error: "메모 저장에 실패했습니다." }, { status: 500 });
   }
 
   // 워커 즉시 깨우기 (타임아웃/일시 장애여도 pending row는 영속 큐 폴러가 자동 처리)

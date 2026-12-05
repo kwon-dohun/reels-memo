@@ -83,10 +83,8 @@ export async function PATCH(
     .maybeSingle();
 
   if (updateErr) {
-    return NextResponse.json(
-      { error: "저장에 실패했습니다.", detail: updateErr.message },
-      { status: 500 }
-    );
+    console.error("Reel PATCH error:", updateErr.message);
+    return NextResponse.json({ error: "저장에 실패했습니다." }, { status: 500 });
   }
 
   if (!updated) {
@@ -156,10 +154,8 @@ export async function DELETE(
     .eq("user_id", userId);
 
   if (error) {
-    return NextResponse.json(
-      { error: "삭제에 실패했습니다.", detail: error.message },
-      { status: 500 }
-    );
+    console.error("Reel DELETE error:", error.message);
+    return NextResponse.json({ error: "삭제에 실패했습니다." }, { status: 500 });
   }
 
   return NextResponse.json({ deleted: true });

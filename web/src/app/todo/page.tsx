@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Reel } from "@/lib/types";
 import { HeaderBar } from "@/components/HeaderBar";
 import { TiptapEditor } from "@/components/TiptapEditor";
@@ -24,7 +25,8 @@ async function TodoLoader() {
       redirect("/login");
     }
 
-    const { data: created, error } = await supabase
+    const admin = createAdminClient();
+    const { data: created, error } = await admin
       .from("reels")
       .insert({
         user_id: userId,

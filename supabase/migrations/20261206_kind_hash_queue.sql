@@ -231,3 +231,19 @@ $$;
 
 revoke all on function public.claim_next_reel_job(int, int) from public, anon, authenticated;
 grant execute on function public.claim_next_reel_job(int, int) to service_role;
+
+-- 5. RLS 우회 방지: authenticated의 INSERT 및 보호 컬럼 UPDATE 회수 (API service_role 경유 강제)
+revoke insert, update on public.reels from authenticated;
+grant update (
+  title,
+  category,
+  one_liner,
+  content_md,
+  tags,
+  is_favorite,
+  is_pinned,
+  is_user_edited,
+  version
+) on public.reels to authenticated;
+
+revoke insert, update, delete on public.profiles from authenticated;

@@ -11,10 +11,8 @@ export async function POST() {
 
   const { data, error } = await supabase.rpc("rotate_ingest_key");
   if (error) {
-    return NextResponse.json(
-      { error: "키 재발급에 실패했습니다.", detail: error.message },
-      { status: 500 }
-    );
+    console.error("Rotate ingest key error:", error.message);
+    return NextResponse.json({ error: "키 재발급에 실패했습니다." }, { status: 500 });
   }
 
   return NextResponse.json({ ingest_key: data });
