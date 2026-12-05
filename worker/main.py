@@ -161,6 +161,8 @@ async def _queue_poller() -> None:
     while True:
         try:
             await worker_semaphore.acquire()
+            if wake_event is not None:
+                wake_event.clear()
             try:
                 res = await asyncio.to_thread(
                     lambda: supabase.rpc(
@@ -185,7 +187,6 @@ async def _queue_poller() -> None:
             logger.error("Unexpected poller error: %s", e)
 
         if wake_event is not None:
-            wake_event.clear()
             try:
                 await asyncio.wait_for(wake_event.wait(), timeout=POLL_INTERVAL_SEC)
             except asyncio.TimeoutError:

@@ -3,21 +3,21 @@
 ## 1. 시스템 데이터 흐름 & 보안 경계
 
 ```text
-[iOS 단축어] ──(X-Ingest-Key)──▶ [Next.js API /api/ingest] ──(Service Role)──▶ [Supabase DB]
-[웹/PWA]     ──(Supabase JWT)──▶          │
-                                          │ (X-Worker-Secret, 202 대기 필수)
-                                          ▼
-                              [Oracle Worker :7860/process]
-                                          │ (yt-dlp → ffmpeg → Gemini 2.5 Flash + Embedding)
-                                          ▼ (Service Role: 해당 reel_id만 갱신)
-                                    [Supabase DB]
+[iOS 단축어] ──(X-Ingest-Key SHA-256)──▶ [Next.js API /api/ingest] ──▶ [Supabase DB (pending 영속 저장)]
+[웹/PWA]     ──(Supabase JWT / RLS)───▶          │                              ▲
+                                                 │ (POST /process: 깨우기 신호)    │ (FOR UPDATE SKIP LOCKED)
+                                                 ▼                              ▼
+                                     [Oracle Worker :7860] ◀──── 15s 폴링 + wake_event
+                                                 │ (yt-dlp → ffmpeg → Gemini 3.1 Flash-Lite + Embedding)
+                                                 ▼ (Service Role: 해당 reel_id만 갱신)
+                                           [Supabase DB]
 ```
 
 ### API 엔드포인트 계약
-- `POST /api/ingest` (`web/`): `X-Ingest-Key` 또는 Supabase 세션 인증 → URL 정규화(`canonical_url`) → 일일 한도(30건/24h) 체크 → 중복 URL이면 기존 row `200 OK` 반환 → 신규면 `pending` insert 후 워커 `/process` 호출(`await 202`) → `202 Accepted` 반환.
-- `POST /api/reels/[id]/retry` (`web/`): 세션 인증 + 소유권 확인 → `failed` 또는 `processing` 5분 초과 건 재실행.
-- `POST /api/profile/rotate-key` (`web/`): Supabase `rotate_ingest_key()` RPC 호출.
-- `POST /process` (`worker/`): `X-Worker-Secret` 검증 → FastAPI `BackgroundTasks`로 큐잉 후 즉시 `202 Accepted` 반환.
+- `POST /api/ingest` (`web/`): `X-Ingest-Key`(소문자 정규화 + SHA-256 해시 검증) 또는 Supabase 세션 인증 → 플랫폼 호스트 화이트리스트 검증 및 `canonical_url` 정규화 → 일일 한도(30건/24h) 체크 → 중복 URL이면 기존 row `200 OK` 반환 → 신규면 `pending` insert 후 워커 `/process` 깨우기 신호(`notifyWorker`) → `202 Accepted` 반환.
+- `POST /api/reels/[id]/retry` (`web/`): 세션 인증 + 소유권 확인 → 원자적 상태 전환(`pending`, `attempt_count = 0`) 후 `notifyWorker` 호출.
+- `POST /api/profile/rotate-key` (`web/`): Supabase `rotate_ingest_key()` RPC 호출(평문 1회 반환, DB에는 SHA-256 해시 저장).
+- `POST /process` (`worker/`): `hmac.compare_digest`로 `X-Worker-Secret` 검증 → `wake_event.set()`으로 DB 폴러를 즉시 깨우고 `202 Accepted` 반환.
 - `GET /health` (`worker/`): 컨테이너 헬스체크 (`{"status": "ok"}`).
 
 ---
@@ -34,7 +34,7 @@
 ## 3. 실전 장애 방어 설계
 1. **URL 정규화 (`canonical_url`):** 인스타 공유 링크의 `?igsh=...` 추적 쿼리와 트레일링 슬래시를 제거해 `https://www.instagram.com/reel/{shortcode}` 형태로 통일. DB Partial Unique Index로 중복 과금 차단.
 2. **동시성 제한:** 워커 내부에 `asyncio.Semaphore(2)`를 적용해 동시 다운로드·인코딩을 최대 2건으로 제한.
-3. **좀비 `processing` 복구:** `processing_started_at` 기록. 워커 시작(`lifespan`) 시 5분 이상 `processing` 상태인 row를 `failed (WORKER_INTERRUPTED)`로 전환.
+3. **DB 기반 영속 큐 & Poison-Pill 격리:** `claim_next_reel_job(stale_minutes=10, max_attempts=3)` RPC가 `FOR UPDATE SKIP LOCKED`로 `pending` 및 10분 초과 stale `processing` 작업을 원자적으로 점유하며, `attempt_count >= 3`인 작업은 `failed (WORKER_INTERRUPTED)`로 격리해 무한 재시도 루프를 차단.
 4. **인스타 IP 차단 대비:** `/app/secrets/cookies.txt` 파일이 마운트되어 있으면 `yt-dlp`의 `cookiefile` 옵션을 자동 활성화 (이미지 빌드 시 포함 금지, 런타임 볼륨 마운트 `-v ~/reels-worker/secrets:/app/secrets:ro`).
 5. **미디어 가드레일:** 다운로드 전 `yt-dlp` 메타데이터 선조회(`download=False`)로 **180초 초과** 또는 **50MB 초과** 시 즉시 `failed (MEDIA_TOO_LARGE)` 처리.
 

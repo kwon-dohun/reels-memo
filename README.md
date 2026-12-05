@@ -55,11 +55,12 @@
 ```mermaid
 flowchart LR
     Client["iOS Shortcut / Web PWA"] -->|"X-Ingest-Key or JWT"| NextAPI["Next.js App Router (Vercel)"]
-    NextAPI -->|"Service Role / RLS"| DB[("Supabase Postgres + pgvector")]
-    NextAPI -->|"POST /process (await 202)"| Worker["FastAPI Worker (Oracle Cloud ARM / Docker)"]
-    Worker -->|"1. yt-dlp + ffmpeg (480p 1fps)"| Media["Preprocessed MP4"]
-    Media -->|"2. Gemini Multimodal + Embedding"| Gemini["Google Gemini API"]
-    Gemini -->|"3. Save Note & 768d Vector"| DB
+    NextAPI -->|"1. Insert pending / RLS"| DB[("Supabase Postgres + pgvector")]
+    NextAPI -.->|"2. POST /process (wake signal)"| Worker["FastAPI Worker (Oracle Cloud ARM / Docker)"]
+    DB <-->|"3. Poll claim_next_reel_job (FOR UPDATE SKIP LOCKED)"| Worker
+    Worker -->|"4. yt-dlp + ffmpeg"| Media["Preprocessed Media"]
+    Media -->|"5. Gemini Multimodal + Embedding"| Gemini["Google Gemini API"]
+    Gemini -->|"6. Save Note & 768d Vector"| DB
 ```
 
 ---
@@ -68,10 +69,10 @@ flowchart LR
 
 | 영역 | 설계 및 최적화 내용 |
 | --- | --- |
-| **영상 전처리 파이프라인** | `yt-dlp`로 `height<=720` 영상을 받아 `ffmpeg`로 `480p / 1fps / 모노 16kHz`로 압축해 자막·음성 인식 손실 없이 파일 크기를 80~90% 절감하고 Gemini File API 업로드 속도를 단축했습니다. |
-| **Chain-of-Extraction** | Pydantic 응답 스키마 순서(`info_density` → `entities` → `content_md`)를 강제해 LLM이 본문을 작성하기 전 핵심 엔티티와 정보 밀도를 먼저 고정하도록 유도했습니다. |
-| **중복·과부하·좀비 방어** | `canonical_url` 정규화 + Partial Unique Index로 중복 수집을 차단하고, 워커 내부 `asyncio.Semaphore(2)`, 180초/50MB 가드레일, 서버 재시작 시 5분 초과 `processing` 작업 자동 복구를 적용했습니다. |
-| **보안 경계 분리** | 모든 사용자 데이터는 Supabase RLS(`auth.uid()`)로 격리하며, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `WORKER_SECRET`은 서버 런타임에만 유지합니다. |
+| **DB 기반 영속 큐** | `claim_next_reel_job`(`FOR UPDATE SKIP LOCKED`) 폴링 루프 + `/process` 즉시 깨우기 신호(`wake_event`)로 컨테이너 재시작 시에도 `pending` 작업 유실을 막고, 10분 초과 stale `processing` 재점유 및 재시도 상한 3회(poison-pill 격리)를 적용했습니다. |
+| **영상 전처리 파이프라인** | `yt-dlp`로 `height<=720` 영상을 받아 `ffmpeg`로 동적 FPS(`480p / 모노 16kHz`)로 압축해 자막·음성 인식 손실 없이 파일 크기를 절감하고 Gemini File API 처리 속도를 단축했습니다. |
+| **Chain-of-Extraction** | Pydantic 응답 스키마 순서(`info_density` → `primary_sources` → `scene_notes` → `entities` → `content_md`)를 강제해 LLM이 본문을 작성하기 전 핵심 엔티티와 장면 정보를 먼저 고정하도록 유도했습니다. |
+| **보안 및 경계 방어** | 모든 사용자 데이터는 Supabase RLS(`auth.uid()`)로 격리하고, `ingest_key`는 SHA-256 해시로만 저장하며, 인스타·유튜브 호스트 화이트리스트로 SSRF를 차단하고 `hmac.compare_digest`로 워커 시크릿을 검증합니다. |
 | **유지비 0원 인프라** | Vercel Hobby(프론트·API) + Supabase Free(DB·Auth·Vector) + Oracle Cloud Always Free ARM VM(Docker 워커) 조합으로 상시 서버 비용 없이 운영합니다. |
 
 ---
