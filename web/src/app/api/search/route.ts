@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     .from("reels")
     .select("*")
     .in("id", ids)
-    .or("canonical_url.is.null,canonical_url.neq.system://todo");
+    .eq("kind", "memo");
 
   const rowMap = new Map(((rows as Reel[]) ?? []).map((r) => [r.id, r]));
   const orderedReels = ids

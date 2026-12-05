@@ -17,7 +17,7 @@ from typing import Literal
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
@@ -176,10 +176,68 @@ def recover_zombie_jobs() -> None:
         logger.error("Failed to recover zombie jobs: %s", e)
 
 
+wake_event: asyncio.Event | None = None
+
+
+async def _run_claimed_job(reel: dict) -> None:
+    try:
+        await asyncio.to_thread(_process_claimed_reel_sync, reel)
+    finally:
+        worker_semaphore.release()
+
+
+async def _queue_poller() -> None:
+    """Supabase claim_next_reel_job(FOR UPDATE SKIP LOCKED) 기반 영속 큐 폴링 루프."""
+    while True:
+        try:
+            await worker_semaphore.acquire()
+            try:
+                res = await asyncio.to_thread(
+                    lambda: supabase.rpc(
+                        "claim_next_reel_job", {"stale_minutes": ZOMBIE_TIMEOUT_MINUTES}
+                    ).execute()
+                )
+                rows = res.data or []
+            except Exception as e:
+                worker_semaphore.release()
+                logger.error("Queue poll failed: %s", e)
+                await asyncio.sleep(3)
+                continue
+
+            if rows:
+                asyncio.create_task(_run_claimed_job(rows[0]))
+                continue
+
+            worker_semaphore.release()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error("Unexpected poller error: %s", e)
+
+        if wake_event is not None:
+            wake_event.clear()
+            try:
+                await asyncio.wait_for(wake_event.wait(), timeout=2.0)
+            except asyncio.TimeoutError:
+                pass
+        else:
+            await asyncio.sleep(2.0)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    global wake_event
+    wake_event = asyncio.Event()
     await asyncio.to_thread(recover_zombie_jobs)
-    yield
+    poller_task = asyncio.create_task(_queue_poller())
+    try:
+        yield
+    finally:
+        poller_task.cancel()
+        try:
+            await poller_task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(title="Vimo Worker", lifespan=lifespan)
@@ -557,26 +615,13 @@ def generate_normalized_embedding(analysis: ReelAnalysis) -> list[float] | None:
         return None
 
 
-def _process_reel_sync(reel_id: str) -> None:
+def _process_claimed_reel_sync(reel: dict) -> None:
+    reel_id = reel["id"]
     try:
-        res = supabase.table("reels").select("*").eq("id", reel_id).single().execute()
-        reel = res.data
-        if not reel or not reel.get("source_url"):
+        if not reel.get("source_url"):
             return
 
         start_version = int(reel.get("version") or 1)
-        now_iso = datetime.now(timezone.utc).isoformat()
-        attempt_count = int(reel.get("attempt_count") or 0) + 1
-
-        supabase.table("reels").update(
-            {
-                "status": "processing",
-                "attempt_count": attempt_count,
-                "error_code": None,
-                "error_message": None,
-                "processing_started_at": now_iso,
-            }
-        ).eq("id", reel_id).execute()
 
         user_categories = get_user_categories(reel["user_id"])
         meta = download_and_compress_video(reel["source_url"], reel_id)
@@ -657,11 +702,6 @@ def _process_reel_sync(reel_id: str) -> None:
                 pass
 
 
-async def process_reel_task(reel_id: str) -> None:
-    async with worker_semaphore:
-        await asyncio.to_thread(_process_reel_sync, reel_id)
-
-
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
@@ -670,11 +710,11 @@ def health_check():
 @app.post("/process", status_code=202)
 async def enqueue_process(
     payload: ProcessRequest,
-    background_tasks: BackgroundTasks,
     x_worker_secret: str = Header(default=""),
 ):
     if not hmac.compare_digest(x_worker_secret, WORKER_SECRET):
         raise HTTPException(status_code=401, detail="Unauthorized worker request")
 
-    background_tasks.add_task(process_reel_task, payload.reel_id)
+    if wake_event is not None:
+        wake_event.set()
     return {"status": "accepted", "reel_id": payload.reel_id}

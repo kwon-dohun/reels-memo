@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeMediaUrl } from "@/lib/url";
+import { notifyWorker } from "@/lib/worker";
 import { type Category } from "@/lib/types";
 
 const DAILY_INGEST_LIMIT = 30;
@@ -22,25 +24,28 @@ export async function POST(request: NextRequest) {
   }
 
   const ingestKey = request.headers.get("x-ingest-key")?.trim();
-  const admin = createAdminClient();
+  const supabase = await createClient();
+  let db: ReturnType<typeof createAdminClient> | typeof supabase = supabase;
   let userId: string | null = null;
 
   if (ingestKey) {
     if (!UUID_RE.test(ingestKey)) {
       return NextResponse.json({ error: "유효하지 않은 X-Ingest-Key입니다." }, { status: 401 });
     }
+    const keyHash = createHash("sha256").update(ingestKey).digest("hex");
+    const admin = createAdminClient();
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
       .select("id")
-      .eq("ingest_key", ingestKey)
+      .eq("ingest_key_hash", keyHash)
       .maybeSingle();
 
     if (profileErr || !profile) {
       return NextResponse.json({ error: "인증되지 않은 X-Ingest-Key입니다." }, { status: 401 });
     }
     userId = profile.id;
+    db = admin;
   } else {
-    const supabase = await createClient();
     userId = await getAuthUserId(supabase);
     if (!userId) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
@@ -50,10 +55,11 @@ export async function POST(request: NextRequest) {
   // 1) 일반 빈 메모 직접 생성 (릴스 URL 없음)
   if (body.manual) {
     const category: Category = body.category?.trim() || "기타";
-    const { data: manualReel, error: insertErr } = await admin
+    const { data: manualReel, error: insertErr } = await db
       .from("reels")
       .insert({
         user_id: userId,
+        kind: "memo",
         source_url: null,
         canonical_url: null,
         platform: "manual",
@@ -93,7 +99,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 중복 URL 확인 -> 기존 row 200 OK 반환
-  const { data: existing } = await admin
+  const { data: existing } = await db
     .from("reels")
     .select("*")
     .eq("user_id", userId)
@@ -106,10 +112,11 @@ export async function POST(request: NextRequest) {
 
   // 24시간 일일 한도(30건) 체크
   const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count, error: countErr } = await admin
+  const { count, error: countErr } = await db
     .from("reels")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
+    .eq("kind", "memo")
     .not("source_url", "is", null)
     .gte("created_at", sinceIso);
 
@@ -120,11 +127,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 신규 pending row insert
-  const { data: inserted, error: insertErr } = await admin
+  // 신규 pending row insert (영속 큐 기반: 워커가 DB 폴링으로 처리)
+  const { data: inserted, error: insertErr } = await db
     .from("reels")
     .insert({
       user_id: userId,
+      kind: "memo",
       source_url: rawUrl,
       canonical_url: normalized.canonicalUrl,
       platform: normalized.platform,
@@ -136,7 +144,7 @@ export async function POST(request: NextRequest) {
   if (insertErr) {
     // 동시 요청으로 인한 Partial Unique Index 충돌 시 기존 row 반환
     if (insertErr.code === "23505") {
-      const { data: raceExisting } = await admin
+      const { data: raceExisting } = await db
         .from("reels")
         .select("*")
         .eq("user_id", userId)
@@ -152,67 +160,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Vercel 서버리스 특성상 오라클 워커의 202 Accepted 응답을 반드시 await
-  const workerUrl = process.env.WORKER_URL?.replace(/\/+$/, "");
-  const workerSecret = process.env.WORKER_SECRET;
-  if (!workerUrl || !workerSecret) {
-    await admin
-      .from("reels")
-      .update({
-        status: "failed",
-        error_code: "UNKNOWN",
-        error_message: "WORKER_URL 또는 WORKER_SECRET 환경변수가 설정되지 않았습니다.",
-      })
-      .eq("id", inserted.id);
-
-    return NextResponse.json(
-      { error: "워커 환경변수가 설정되지 않았습니다.", reel: inserted },
-      { status: 500 }
-    );
-  }
-
-  try {
-    const workerRes = await fetch(`${workerUrl}/process`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Worker-Secret": workerSecret,
-      },
-      body: JSON.stringify({ reel_id: inserted.id }),
-      signal: AbortSignal.timeout(5000),
-    });
-
-    if (!workerRes.ok) {
-      const errText = await workerRes.text().catch(() => "");
-      await admin
-        .from("reels")
-        .update({
-          status: "failed",
-          error_code: "WORKER_INTERRUPTED",
-          error_message: `워커 응답 오류 (${workerRes.status}): ${errText.slice(0, 200)}`,
-        })
-        .eq("id", inserted.id);
-
-      return NextResponse.json(
-        { error: "워커 작업 요청에 실패했습니다.", reel: inserted },
-        { status: 502 }
-      );
-    }
-  } catch (err) {
-    await admin
-      .from("reels")
-      .update({
-        status: "failed",
-        error_code: "WORKER_INTERRUPTED",
-        error_message: `워커 연결 실패: ${err instanceof Error ? err.message : "unknown"}`,
-      })
-      .eq("id", inserted.id);
-
-    return NextResponse.json(
-      { error: "워커 서버에 연결할 수 없습니다.", reel: inserted },
-      { status: 502 }
-    );
-  }
+  // 워커 즉시 깨우기 (타임아웃/일시 장애여도 pending row는 영속 큐 폴러가 자동 처리)
+  await notifyWorker(inserted.id);
 
   return NextResponse.json({ status: "accepted", reel: inserted }, { status: 202 });
 }

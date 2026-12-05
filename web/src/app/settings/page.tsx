@@ -10,7 +10,7 @@ async function SettingsLoader() {
   const supabase = await createClient();
   const [{ data: claimsData }, { data: profile }] = await Promise.all([
     supabase.auth.getClaims(),
-    supabase.from("profiles").select("ingest_key").maybeSingle(),
+    supabase.from("profiles").select("ingest_key_hash").maybeSingle(),
   ]);
 
   const email = (claimsData?.claims?.email as string | undefined) ?? "";
@@ -18,7 +18,7 @@ async function SettingsLoader() {
   return (
     <SettingsClient
       email={email}
-      initialIngestKey={profile?.ingest_key ?? ""}
+      hasIngestKey={Boolean(profile?.ingest_key_hash)}
     />
   );
 }

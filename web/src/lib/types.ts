@@ -50,9 +50,12 @@ export interface ExtractedEntities {
   numbers_and_ratios?: string[];
 }
 
+export type ReelKind = "memo" | "todo";
+
 export interface Reel {
   id: string;
   user_id: string;
+  kind?: ReelKind;
   source_url: string | null;
   canonical_url: string | null;
   platform: ReelPlatform;
@@ -85,7 +88,7 @@ export interface Reel {
 export interface Profile {
   id: string;
   display_name: string | null;
-  ingest_key: string;
+  ingest_key_hash?: string | null;
   categories?: string[];
   created_at: string;
 }

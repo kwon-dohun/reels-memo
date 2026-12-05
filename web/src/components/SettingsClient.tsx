@@ -7,27 +7,30 @@ import { createClient } from "@/lib/supabase/client";
 
 interface SettingsClientProps {
   email: string;
-  initialIngestKey: string;
+  hasIngestKey: boolean;
 }
 
 export function SettingsClient({
   email,
-  initialIngestKey,
+  hasIngestKey,
 }: SettingsClientProps) {
   const router = useRouter();
-  const [ingestKey, setIngestKey] = useState(initialIngestKey);
+  const [issuedKey, setIssuedKey] = useState<string | null>(null);
+  const [keyExists, setKeyExists] = useState(hasIngestKey);
   const [copied, setCopied] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [rotating, setRotating] = useState(false);
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(ingestKey);
+    if (!issuedKey) return;
+    await navigator.clipboard.writeText(issuedKey);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
 
   async function handleRotate() {
     if (
+      keyExists &&
       !window.confirm(
         "수집 키를 재발급하면 기존 iOS 단축어에 등록된 키는 즉시 만료됩니다. 계속할까요?"
       )
@@ -40,7 +43,8 @@ export function SettingsClient({
       if (res.ok) {
         const data = await res.json();
         if (data.ingest_key) {
-          setIngestKey(data.ingest_key);
+          setIssuedKey(data.ingest_key);
+          setKeyExists(true);
         }
       }
     } finally {
@@ -100,27 +104,37 @@ export function SettingsClient({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <code className="flex-1 px-3 py-2 text-xs font-mono bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg break-all">
-            {ingestKey}
-          </code>
+          {issuedKey ? (
+            <code className="flex-1 px-3 py-2 text-xs font-mono bg-[#EEF4F2] border border-[#C9DDD8] text-[#1F4E46] rounded-lg break-all">
+              {issuedKey}
+            </code>
+          ) : (
+            <div className="flex-1 px-3 py-2 text-xs text-[#6E6A61] bg-[#F8F7F4] border border-[#E6E2D8] rounded-lg">
+              {keyExists
+                ? "수집 키가 안전하게 해시로 저장되어 있습니다. 새 키가 필요하면 재발급해 주세요."
+                : "아직 발급된 수집 키가 없습니다. 새 키를 발급해 주세요."}
+            </div>
+          )}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  복사됨
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  복사
-                </>
-              )}
-            </button>
+            {issuedKey && (
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-medium rounded-lg bg-[#1F4E46] text-white hover:bg-[#183E37] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    복사됨
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    복사
+                  </>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleRotate}
@@ -128,10 +142,15 @@ export function SettingsClient({
               className="flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-medium rounded-lg border border-[#E6E2D8] bg-white hover:bg-[#F1EFEA] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${rotating ? "animate-spin" : ""}`} />
-              재발급
+              {keyExists ? "재발급" : "키 발급"}
             </button>
           </div>
         </div>
+        {issuedKey && (
+          <p className="text-[11px] text-[#1F4E46]">
+            보안상 새 키는 지금 화면에서만 1회 표시됩니다. iOS 단축어에 바로 복사해 주세요.
+          </p>
+        )}
 
         <div className="bg-[#F8F7F4] border border-[#E6E2D8] rounded-xl p-4 space-y-3 text-xs text-[#3B3832]">
           <div className="flex items-center justify-between gap-2">

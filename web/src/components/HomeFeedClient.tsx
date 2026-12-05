@@ -75,7 +75,7 @@ export function HomeFeedClient({
     const { data } = await supabase
       .from("reels")
       .select("*")
-      .or("canonical_url.is.null,canonical_url.neq.system://todo")
+      .eq("kind", "memo")
       .order("created_at", { ascending: false })
       .limit(100);
     if (data) {

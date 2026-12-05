@@ -5,12 +5,13 @@
 
 create extension if not exists pg_trgm;
 create extension if not exists vector;
+create extension if not exists pgcrypto;
 
--- 1. 사용자 프로필 & iOS 단축어 개인 수집 키
+-- 1. 사용자 프로필 & iOS 단축어 개인 수집 키 (SHA-256 해시만 저장)
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
-  ingest_key uuid not null unique default gen_random_uuid(),
+  ingest_key_hash text unique,
   categories text[] not null default array['개발', '진로', '취미', '여행', '레시피', '가볼만한곳', '기타'],
   created_at timestamptz not null default now()
 );
@@ -19,6 +20,8 @@ create table public.profiles (
 create table public.reels (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null default 'memo'
+    check (kind in ('memo', 'todo')),
 
   -- 원본 URL (NULL 허용: 릴스 없이 일반 빈 메모 직접 작성 가능)
   source_url text,
@@ -79,6 +82,13 @@ create unique index idx_reels_user_canonical_url
   on public.reels (user_id, canonical_url)
   where canonical_url is not null;
 
+create unique index idx_reels_user_todo
+  on public.reels (user_id)
+  where kind = 'todo';
+
+create index idx_reels_user_kind_created
+  on public.reels (user_id, kind, created_at desc);
+
 create index idx_reels_user_created
   on public.reels (user_id, created_at desc);
 
@@ -99,18 +109,21 @@ create index idx_reels_embedding_hnsw
   on public.reels using hnsw (embedding vector_cosine_ops);
 
 -- 4. 트리거 함수
--- 4-1. 회원가입 시 profiles 및 ingest_key 자동 생성
+-- 4-1. 회원가입 시 profiles 및 ingest_key_hash 자동 생성
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
+declare
+  initial_key uuid := gen_random_uuid();
 begin
-  insert into public.profiles (id, display_name)
+  insert into public.profiles (id, display_name, ingest_key_hash)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1))
+    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    encode(digest(initial_key::text, 'sha256'), 'hex')
   );
   return new;
 end;
@@ -146,24 +159,23 @@ create trigger trg_reels_before_write
   for each row execute procedure public.sync_reels_derived_fields();
 
 -- 5. RPC 함수
--- 5-1. 본인 전용 ingest_key 재발급
+-- 5-1. 본인 전용 ingest_key 재발급 (평문 1회 반환, DB에는 SHA-256 해시만 저장)
 create or replace function public.rotate_ingest_key()
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
-  new_key uuid;
+  new_key uuid := gen_random_uuid();
 begin
   if auth.uid() is null then
     raise exception 'Not authenticated';
   end if;
 
   update public.profiles
-  set ingest_key = gen_random_uuid()
-  where id = auth.uid()
-  returning ingest_key into new_key;
+  set ingest_key_hash = encode(digest(new_key::text, 'sha256'), 'hex')
+  where id = auth.uid();
 
   return new_key;
 end;
@@ -194,6 +206,7 @@ with trgm_ranks as (
     row_number() over (order by similarity(r.search_text, query_text) desc) as rk
   from public.reels r
   where r.user_id = auth.uid()
+    and r.kind = 'memo'
     and (r.search_text ilike '%' || query_text || '%' or r.search_text % query_text)
   order by similarity(r.search_text, query_text) desc
   limit 40
@@ -204,6 +217,7 @@ vec_ranks as (
     row_number() over (order by r.embedding <=> query_embedding asc) as rk
   from public.reels r
   where r.user_id = auth.uid()
+    and r.kind = 'memo'
     and r.embedding is not null
     and (1 - (r.embedding <=> query_embedding)) >= 0.52
   order by r.embedding <=> query_embedding asc
@@ -241,7 +255,7 @@ set search_path = public
 as $$
 with target as (
   select embedding from public.reels
-  where id = target_reel_id and user_id = auth.uid()
+  where id = target_reel_id and user_id = auth.uid() and kind = 'memo'
 )
 select
   r.id,
@@ -250,6 +264,7 @@ select
   1 - (r.embedding <=> t.embedding) as similarity
 from public.reels r, target t
 where r.user_id = auth.uid()
+  and r.kind = 'memo'
   and r.id <> target_reel_id
   and r.embedding is not null
   and t.embedding is not null
@@ -257,6 +272,49 @@ where r.user_id = auth.uid()
 order by r.embedding <=> t.embedding asc
 limit match_count;
 $$;
+
+-- 5-4. 영속 큐: 워커 전용 작업 점유 RPC (FOR UPDATE SKIP LOCKED)
+create or replace function public.claim_next_reel_job(
+  stale_minutes int default 5
+)
+returns setof public.reels
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  return query
+  with next_job as (
+    select id
+    from public.reels
+    where kind = 'memo'
+      and source_url is not null
+      and (
+        status = 'pending'
+        or (
+          status = 'processing'
+          and processing_started_at < now() - make_interval(mins => stale_minutes)
+        )
+      )
+    order by created_at asc
+    limit 1
+    for update skip locked
+  )
+  update public.reels r
+  set
+    status = 'processing',
+    attempt_count = r.attempt_count + 1,
+    error_code = null,
+    error_message = null,
+    processing_started_at = now()
+  from next_job
+  where r.id = next_job.id
+  returning r.*;
+end;
+$$;
+
+revoke all on function public.claim_next_reel_job(int) from public, anon, authenticated;
+grant execute on function public.claim_next_reel_job(int) to service_role;
 
 -- 6. RLS (Row-Level Security) — 완전 개인 격리
 alter table public.profiles enable row level security;

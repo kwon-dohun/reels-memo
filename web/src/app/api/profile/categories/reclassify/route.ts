@@ -18,7 +18,7 @@ export async function POST() {
       .select("id, title, one_liner, tags, category")
       .eq("user_id", userId)
       .eq("status", "completed")
-      .or("canonical_url.is.null,canonical_url.neq.system://todo")
+      .eq("kind", "memo")
       .order("created_at", { ascending: false })
       .limit(120),
   ]);

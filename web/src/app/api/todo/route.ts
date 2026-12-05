@@ -2,8 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import type { Reel } from "@/lib/types";
 
-export const TODO_CANONICAL_URL = "system://todo";
-
 async function getOrCreateTodoReel(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string
@@ -12,7 +10,7 @@ async function getOrCreateTodoReel(
     .from("reels")
     .select("*")
     .eq("user_id", userId)
-    .eq("canonical_url", TODO_CANONICAL_URL)
+    .eq("kind", "todo")
     .maybeSingle();
 
   if (existing) {
@@ -23,8 +21,9 @@ async function getOrCreateTodoReel(
     .from("reels")
     .insert({
       user_id: userId,
+      kind: "todo",
       source_url: null,
-      canonical_url: TODO_CANONICAL_URL,
+      canonical_url: null,
       platform: "manual",
       status: "completed",
       title: "내 할 일",
@@ -35,6 +34,16 @@ async function getOrCreateTodoReel(
     })
     .select("*")
     .single();
+
+  if (error?.code === "23505") {
+    const { data: raceExisting } = await supabase
+      .from("reels")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("kind", "todo")
+      .single();
+    if (raceExisting) return raceExisting as Reel;
+  }
 
   if (error || !created) {
     throw new Error(error?.message ?? "Failed to create todo memo");
@@ -75,8 +84,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "추가할 내용을 선택해 주세요." }, { status: 400 });
   }
 
-  const todo = await getOrCreateTodoReel(supabase, userId);
-
   // 여러 줄을 드래그한 경우 각 줄을 체크리스트 항목으로 정리
   const newLines = rawText
     .split(/\r?\n/)
@@ -91,29 +98,41 @@ export async function POST(request: NextRequest) {
     })
     .join("\n");
 
-  const currentMd = (todo.content_md ?? "")
-    .replace(/^- \[[ xX]\] 릴스에서 실행할 항목을 드래그해 추가해 보세요\r?\n?/gm, "")
-    .trimEnd();
-  const nextMd = currentMd ? `${currentMd}\n${newLines}` : newLines;
+  // 낙관적 락 충돌 시 최대 2회 재조회 후 병합
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const todo = await getOrCreateTodoReel(supabase, userId);
+    const currentMd = (todo.content_md ?? "")
+      .replace(/^- \[[ xX]\] 릴스에서 실행할 항목을 드래그해 추가해 보세요\r?\n?/gm, "")
+      .trimEnd();
+    const nextMd = currentMd ? `${currentMd}\n${newLines}` : newLines;
 
-  const { data: updated, error } = await supabase
-    .from("reels")
-    .update({
-      content_md: nextMd,
-      version: todo.version + 1,
-      is_user_edited: true,
-    })
-    .eq("id", todo.id)
-    .eq("user_id", userId)
-    .select("id, version")
-    .single();
+    const { data: updated, error } = await supabase
+      .from("reels")
+      .update({
+        content_md: nextMd,
+        version: todo.version + 1,
+        is_user_edited: true,
+      })
+      .eq("id", todo.id)
+      .eq("user_id", userId)
+      .eq("version", todo.version)
+      .select("id, version")
+      .maybeSingle();
 
-  if (error || !updated) {
-    return NextResponse.json(
-      { error: "할 일 추가에 실패했습니다.", detail: error?.message },
-      { status: 500 }
-    );
+    if (error) {
+      return NextResponse.json(
+        { error: "할 일 추가에 실패했습니다.", detail: error.message },
+        { status: 500 }
+      );
+    }
+
+    if (updated) {
+      return NextResponse.json({ ok: true, id: updated.id });
+    }
   }
 
-  return NextResponse.json({ ok: true, id: updated.id });
+  return NextResponse.json(
+    { error: "할 일 목록이 다른 창에서 수정 중입니다. 다시 시도해 주세요." },
+    { status: 409 }
+  );
 }

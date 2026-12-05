@@ -13,7 +13,7 @@ async function TodoLoader() {
   const { data: existing } = await supabase
     .from("reels")
     .select("*")
-    .eq("canonical_url", "system://todo")
+    .eq("kind", "todo")
     .maybeSingle();
 
   let todoReel = existing as Reel | null;
@@ -24,12 +24,13 @@ async function TodoLoader() {
       redirect("/login");
     }
 
-    const { data: created } = await supabase
+    const { data: created, error } = await supabase
       .from("reels")
       .insert({
         user_id: userId,
+        kind: "todo",
         source_url: null,
-        canonical_url: "system://todo",
+        canonical_url: null,
         platform: "manual",
         status: "completed",
         title: "내 할 일",
@@ -41,7 +42,16 @@ async function TodoLoader() {
       .select("*")
       .single();
 
-    todoReel = created as Reel;
+    if (error?.code === "23505") {
+      const { data: raceExisting } = await supabase
+        .from("reels")
+        .select("*")
+        .eq("kind", "todo")
+        .single();
+      todoReel = raceExisting as Reel;
+    } else {
+      todoReel = created as Reel;
+    }
   }
 
   return (
