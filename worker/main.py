@@ -616,7 +616,7 @@ def _process_reel_sync(reel_id: str) -> None:
             .execute()
         )
         if not upd.data:
-            # 분석 중 사용자가 에디터에서 먼저 수정한 경우 사용자 본문을 보존하고 version만 올려 409 충돌 감지 보장
+            # 분석 중 사용자가 에디터에서 먼저 수정한 경우 사용자 본문·버전·임베딩은 건드리지 않고 메타데이터만 반영
             latest = supabase.table("reels").select("version").eq("id", reel_id).maybe_single().execute()
             latest_ver = int((latest.data or {}).get("version") or start_version)
             fallback_payload = {
@@ -626,11 +626,8 @@ def _process_reel_sync(reel_id: str) -> None:
                 "original_caption": meta["original_caption"],
                 "duration_sec": meta["duration_sec"],
                 "transcript": analysis.transcript,
-                "version": latest_ver + 1,
             }
-            if embedding is not None:
-                fallback_payload["embedding"] = embedding
-            supabase.table("reels").update(fallback_payload).eq("id", reel_id).execute()
+            supabase.table("reels").update(fallback_payload).eq("id", reel_id).eq("version", latest_ver).execute()
             logger.warning("Version conflict during analysis for reel_id=%s; preserved user edits", reel_id)
         logger.info("Completed reel_id=%s category=%s", reel_id, analysis.category)
 

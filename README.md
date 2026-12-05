@@ -79,7 +79,7 @@ flowchart LR
 ## Tech Stack
 
 - **Frontend / BFF:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Tiptap, `@dnd-kit`
-- **Worker:** Python 3.12, FastAPI, `yt-dlp`, `ffmpeg`, `google-genai`, Docker
+- **Worker:** Python 3.12, FastAPI, `yt-dlp`, `ffmpeg`, `google-genai`, Docker (`yt-dlp`는 인스타그램·유튜브 추출 스펙 변경에 맞춰 주기적 버전 갱신 권장)
 - **Database / Auth:** Supabase (PostgreSQL, `pgvector`, `pg_trgm`, Row Level Security, Google OAuth)
 - **AI Models:** Gemini Multimodal (`gemini-3.1-flash-lite`), Gemini Embedding (`gemini-embedding-001`, 768d L2-normalized)
 
