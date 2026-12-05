@@ -195,6 +195,7 @@ with trgm_ranks as (
   from public.reels r
   where r.user_id = auth.uid()
     and (r.search_text ilike '%' || query_text || '%' or r.search_text % query_text)
+  order by similarity(r.search_text, query_text) desc
   limit 40
 ),
 vec_ranks as (

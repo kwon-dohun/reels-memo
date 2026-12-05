@@ -5,19 +5,6 @@ export interface NormalizedUrl {
   platform: ReelPlatform;
 }
 
-const TRACKING_PARAMS = new Set([
-  "igsh",
-  "igshid",
-  "utm_source",
-  "utm_medium",
-  "utm_campaign",
-  "utm_term",
-  "utm_content",
-  "fbclid",
-  "si",
-  "feature",
-]);
-
 /**
  * Normalizes Instagram Reels/Posts and YouTube Shorts URLs to a canonical form
  * so duplicate submissions are caught by the DB partial unique index.
@@ -41,7 +28,7 @@ export function normalizeMediaUrl(rawUrl: string): NormalizedUrl {
   const pathParts = parsed.pathname.split("/").filter(Boolean);
 
   if (host === "instagram.com" || host === "instagr.am") {
-    // /reel/{code}, /reels/{code}, /p/{code}, or /{username}/reel/{code}
+    // /reel/{code}, /reels/{code}, /p/{code}, /share/{code}, or /{username}/reel/{code}
     const reelIdx = pathParts.findIndex((p) => p === "reel" || p === "reels");
     if (reelIdx !== -1 && pathParts[reelIdx + 1]) {
       return {
@@ -56,6 +43,13 @@ export function normalizeMediaUrl(rawUrl: string): NormalizedUrl {
         platform: "instagram",
       };
     }
+    if (pathParts[0] === "share" && pathParts[1]) {
+      return {
+        canonicalUrl: `https://www.instagram.com/share/${pathParts[1]}`,
+        platform: "instagram",
+      };
+    }
+    throw new Error("지원하지 않는 인스타그램 URL 형식입니다.");
   }
 
   if (host === "youtube.com" || host === "m.youtube.com") {
@@ -72,6 +66,7 @@ export function normalizeMediaUrl(rawUrl: string): NormalizedUrl {
         platform: "youtube",
       };
     }
+    throw new Error("지원하지 않는 유튜브 URL 형식입니다.");
   }
 
   if (host === "youtu.be" && pathParts[0]) {
@@ -81,21 +76,6 @@ export function normalizeMediaUrl(rawUrl: string): NormalizedUrl {
     };
   }
 
-  // Fallback for other URLs: strip known tracking params and trailing slash
-  for (const key of Array.from(parsed.searchParams.keys())) {
-    if (TRACKING_PARAMS.has(key.toLowerCase())) {
-      parsed.searchParams.delete(key);
-    }
-  }
-  parsed.hash = "";
-  const cleaned = parsed.toString().replace(/\/+$/, "");
-
-  return {
-    canonicalUrl: cleaned,
-    platform: host.includes("instagram")
-      ? "instagram"
-      : host.includes("youtube")
-        ? "youtube"
-        : "other",
-  };
+  // SSRF 방어: 허용된 플랫폼 호스트(인스타그램·유튜브) 외 임의 URL 차단
+  throw new Error("인스타그램 또는 유튜브 URL만 지원합니다.");
 }

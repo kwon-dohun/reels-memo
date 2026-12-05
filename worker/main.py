@@ -1,5 +1,6 @@
 import asyncio
 import glob
+import hmac
 import http.cookiejar
 import json
 import logging
@@ -13,6 +14,7 @@ import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
@@ -33,7 +35,9 @@ logger = logging.getLogger("reels-worker")
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+GEMINI_TEXT_MODEL = os.environ.get("GEMINI_TEXT_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"
 WORKER_SECRET = os.environ["WORKER_SECRET"]
+ALLOWED_MEDIA_HOSTS = {"instagram.com", "instagr.am", "youtube.com", "youtu.be"}
 
 COOKIES_PATH = "/app/secrets/cookies.txt"
 MAX_DURATION_SEC = 180
@@ -142,25 +146,32 @@ SYSTEM_PROMPT = """
 
 
 def recover_zombie_jobs() -> None:
-    """컨테이너 재시작 시 5분 이상 processing 상태에 머문 좀비 작업 복구."""
+    """컨테이너 재시작 시 5분 이상 processing 또는 pending 대기 상태에 머문 좀비 작업 복구."""
     cutoff = (datetime.now(timezone.utc) - timedelta(minutes=ZOMBIE_TIMEOUT_MINUTES)).isoformat()
+    err_payload = {
+        "status": "failed",
+        "error_code": "WORKER_INTERRUPTED",
+        "error_message": "워커 재시작으로 인해 중단되었습니다. 재시도해 주세요.",
+    }
     try:
-        res = (
+        res_proc = (
             supabase.table("reels")
-            .update(
-                {
-                    "status": "failed",
-                    "error_code": "WORKER_INTERRUPTED",
-                    "error_message": "워커 재시작으로 인해 중단되었습니다. 재시도해 주세요.",
-                }
-            )
+            .update(err_payload)
             .eq("status", "processing")
             .lt("processing_started_at", cutoff)
             .execute()
         )
-        recovered = len(res.data) if res.data else 0
+        res_pend = (
+            supabase.table("reels")
+            .update(err_payload)
+            .eq("status", "pending")
+            .not_.is_("source_url", "null")
+            .lt("created_at", cutoff)
+            .execute()
+        )
+        recovered = len(res_proc.data or []) + len(res_pend.data or [])
         if recovered > 0:
-            logger.warning("Recovered %d zombie processing jobs.", recovered)
+            logger.warning("Recovered %d zombie jobs.", recovered)
     except Exception as e:
         logger.error("Failed to recover zombie jobs: %s", e)
 
@@ -209,6 +220,17 @@ def _classify_download_error(err_msg: str) -> WorkerError:
     return WorkerError("DOWNLOAD_FAILED", f"영상 다운로드 실패: {err_msg[:300]}")
 
 
+def _is_allowed_media_url(url: str) -> bool:
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower().removeprefix("www.")
+    return any(host == allowed or host.endswith(f".{allowed}") for allowed in ALLOWED_MEDIA_HOSTS)
+
+
 def _resolve_share_url(url: str) -> str:
     """인스타그램 /share/... 단축 URL을 최종 /reel/... 또는 /p/... URL로 해석한다."""
     if "instagram.com/share/" not in url and "instagr.am/share/" not in url:
@@ -217,7 +239,11 @@ def _resolve_share_url(url: str) -> str:
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             final_url = resp.geturl()
-            if final_url and ("/reel/" in final_url or "/reels/" in final_url or "/p/" in final_url):
+            if (
+                final_url
+                and _is_allowed_media_url(final_url)
+                and ("/reel/" in final_url or "/reels/" in final_url or "/p/" in final_url)
+            ):
                 return final_url.split("?")[0]
     except Exception as e:
         logger.warning("Failed to resolve Instagram share URL %s: %s", url, e)
@@ -296,6 +322,8 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
     glued = re.search(r"https?://", url[8:], re.IGNORECASE)
     if glued:
         url = url[: 8 + glued.start()]
+    if not _is_allowed_media_url(url):
+        raise WorkerError("INVALID_URL", "인스타그램 또는 유튜브 URL만 지원합니다.")
     url = _resolve_share_url(url)
     # Step 1: 메타데이터 선조회 (만료된 쿠키로 401/403 발생 시 쿠키 없이 자동 폴백)
     use_cookies = os.path.isfile(COOKIES_PATH)
@@ -478,7 +506,7 @@ def analyze_with_gemini(
         user_prompt = f"{prompt_with_cats}\n\n[원본 캡션 참고]\n{caption[:1500]}"
 
         response = gemini_client.models.generate_content(
-            model="gemini-3.1-flash-lite",
+            model=GEMINI_TEXT_MODEL,
             contents=[*media_parts, user_prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -536,6 +564,7 @@ def _process_reel_sync(reel_id: str) -> None:
         if not reel or not reel.get("source_url"):
             return
 
+        start_version = int(reel.get("version") or 1)
         now_iso = datetime.now(timezone.utc).isoformat()
         attempt_count = int(reel.get("attempt_count") or 0) + 1
 
@@ -574,12 +603,35 @@ def _process_reel_sync(reel_id: str) -> None:
             "tags": analysis.tags,
             "transcript": analysis.transcript,
             "is_user_edited": False,
-            "version": int(reel.get("version") or 1) + 1,
+            "version": start_version + 1,
         }
         if embedding is not None:
             update_payload["embedding"] = embedding
 
-        supabase.table("reels").update(update_payload).eq("id", reel_id).execute()
+        upd = (
+            supabase.table("reels")
+            .update(update_payload)
+            .eq("id", reel_id)
+            .eq("version", start_version)
+            .execute()
+        )
+        if not upd.data:
+            # 분석 중 사용자가 에디터에서 먼저 수정한 경우 사용자 본문을 보존하고 version만 올려 409 충돌 감지 보장
+            latest = supabase.table("reels").select("version").eq("id", reel_id).maybe_single().execute()
+            latest_ver = int((latest.data or {}).get("version") or start_version)
+            fallback_payload = {
+                "status": "completed",
+                "completed_at": update_payload["completed_at"],
+                "author_name": meta["author_name"],
+                "original_caption": meta["original_caption"],
+                "duration_sec": meta["duration_sec"],
+                "transcript": analysis.transcript,
+                "version": latest_ver + 1,
+            }
+            if embedding is not None:
+                fallback_payload["embedding"] = embedding
+            supabase.table("reels").update(fallback_payload).eq("id", reel_id).execute()
+            logger.warning("Version conflict during analysis for reel_id=%s; preserved user edits", reel_id)
         logger.info("Completed reel_id=%s category=%s", reel_id, analysis.category)
 
     except WorkerError as we:
@@ -624,7 +676,7 @@ async def enqueue_process(
     background_tasks: BackgroundTasks,
     x_worker_secret: str = Header(default=""),
 ):
-    if x_worker_secret != WORKER_SECRET:
+    if not hmac.compare_digest(x_worker_secret, WORKER_SECRET):
         raise HTTPException(status_code=401, detail="Unauthorized worker request")
 
     background_tasks.add_task(process_reel_task, payload.reel_id)

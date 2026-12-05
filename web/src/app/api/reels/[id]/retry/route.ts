@@ -43,7 +43,7 @@ export async function POST(
     }
   }
 
-  const { error: updateErr } = await supabase
+  const { data: locked, error: updateErr } = await supabase
     .from("reels")
     .update({
       status: "pending",
@@ -51,12 +51,22 @@ export async function POST(
       error_message: null,
     })
     .eq("id", reel.id)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .eq("status", reel.status)
+    .select("id")
+    .maybeSingle();
 
   if (updateErr) {
     return NextResponse.json(
       { error: "상태 초기화에 실패했습니다.", detail: updateErr.message },
       { status: 500 }
+    );
+  }
+
+  if (!locked) {
+    return NextResponse.json(
+      { error: "이미 재시도 요청이 처리 중입니다." },
+      { status: 409 }
     );
   }
 
