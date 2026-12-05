@@ -42,7 +42,8 @@ ALLOWED_MEDIA_HOSTS = {"instagram.com", "instagr.am", "youtube.com", "youtu.be"}
 COOKIES_PATH = "/app/secrets/cookies.txt"
 MAX_DURATION_SEC = 180
 MAX_FILESIZE_BYTES = 50 * 1024 * 1024  # 50MB
-ZOMBIE_TIMEOUT_MINUTES = 5
+ZOMBIE_TIMEOUT_MINUTES = 10
+POLL_INTERVAL_SEC = 15.0
 DEFAULT_CATEGORIES = ["개발", "진로", "취미", "여행", "레시피", "가볼만한곳", "기타"]
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
@@ -145,37 +146,6 @@ SYSTEM_PROMPT = """
 """
 
 
-def recover_zombie_jobs() -> None:
-    """컨테이너 재시작 시 5분 이상 processing 또는 pending 대기 상태에 머문 좀비 작업 복구."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=ZOMBIE_TIMEOUT_MINUTES)).isoformat()
-    err_payload = {
-        "status": "failed",
-        "error_code": "WORKER_INTERRUPTED",
-        "error_message": "워커 재시작으로 인해 중단되었습니다. 재시도해 주세요.",
-    }
-    try:
-        res_proc = (
-            supabase.table("reels")
-            .update(err_payload)
-            .eq("status", "processing")
-            .lt("processing_started_at", cutoff)
-            .execute()
-        )
-        res_pend = (
-            supabase.table("reels")
-            .update(err_payload)
-            .eq("status", "pending")
-            .not_.is_("source_url", "null")
-            .lt("created_at", cutoff)
-            .execute()
-        )
-        recovered = len(res_proc.data or []) + len(res_pend.data or [])
-        if recovered > 0:
-            logger.warning("Recovered %d zombie jobs.", recovered)
-    except Exception as e:
-        logger.error("Failed to recover zombie jobs: %s", e)
-
-
 wake_event: asyncio.Event | None = None
 
 
@@ -217,18 +187,17 @@ async def _queue_poller() -> None:
         if wake_event is not None:
             wake_event.clear()
             try:
-                await asyncio.wait_for(wake_event.wait(), timeout=2.0)
+                await asyncio.wait_for(wake_event.wait(), timeout=POLL_INTERVAL_SEC)
             except asyncio.TimeoutError:
                 pass
         else:
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(POLL_INTERVAL_SEC)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     global wake_event
     wake_event = asyncio.Event()
-    await asyncio.to_thread(recover_zombie_jobs)
     poller_task = asyncio.create_task(_queue_poller())
     try:
         yield

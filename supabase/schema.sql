@@ -273,9 +273,10 @@ order by r.embedding <=> t.embedding asc
 limit match_count;
 $$;
 
--- 5-4. 영속 큐: 워커 전용 작업 점유 RPC (FOR UPDATE SKIP LOCKED)
+-- 5-4. 영속 큐: 워커 전용 작업 점유 RPC (FOR UPDATE SKIP LOCKED + poison-pill 상한)
 create or replace function public.claim_next_reel_job(
-  stale_minutes int default 5
+  stale_minutes int default 10,
+  max_attempts int default 3
 )
 returns setof public.reels
 language plpgsql
@@ -283,12 +284,25 @@ security definer
 set search_path = public
 as $$
 begin
+  -- 재시도 상한을 넘긴 오래된 processing(poison pill)은 failed로 격리
+  update public.reels
+  set
+    status = 'failed',
+    error_code = 'WORKER_INTERRUPTED',
+    error_message = '최대 재시도 횟수(3회)를 초과해 중단되었습니다.'
+  where kind = 'memo'
+    and source_url is not null
+    and status = 'processing'
+    and processing_started_at < now() - make_interval(mins => stale_minutes)
+    and attempt_count >= max_attempts;
+
   return query
   with next_job as (
     select id
     from public.reels
     where kind = 'memo'
       and source_url is not null
+      and attempt_count < max_attempts
       and (
         status = 'pending'
         or (
@@ -313,8 +327,8 @@ begin
 end;
 $$;
 
-revoke all on function public.claim_next_reel_job(int) from public, anon, authenticated;
-grant execute on function public.claim_next_reel_job(int) to service_role;
+revoke all on function public.claim_next_reel_job(int, int) from public, anon, authenticated;
+grant execute on function public.claim_next_reel_job(int, int) to service_role;
 
 -- 6. RLS (Row-Level Security) — 완전 개인 격리
 alter table public.profiles enable row level security;

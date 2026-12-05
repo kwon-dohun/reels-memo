@@ -48,6 +48,7 @@ export async function POST(
     .from("reels")
     .update({
       status: "pending",
+      attempt_count: 0,
       error_code: null,
       error_message: null,
     })

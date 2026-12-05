@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     if (!UUID_RE.test(ingestKey)) {
       return NextResponse.json({ error: "유효하지 않은 X-Ingest-Key입니다." }, { status: 401 });
     }
-    const keyHash = createHash("sha256").update(ingestKey).digest("hex");
+    const keyHash = createHash("sha256").update(ingestKey.toLowerCase()).digest("hex");
     const admin = createAdminClient();
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
