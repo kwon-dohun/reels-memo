@@ -174,13 +174,13 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Vimo Worker", lifespan=lifespan)
 
 
-def _base_ydl_opts(reel_id: str) -> dict:
+def _base_ydl_opts(reel_id: str, use_cookies: bool = True) -> dict:
     opts: dict = {
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
     }
-    if os.path.isfile(COOKIES_PATH):
+    if use_cookies and os.path.isfile(COOKIES_PATH):
         tmp_cookies = f"/tmp/{reel_id}_cookies.txt"
         if not os.path.isfile(tmp_cookies):
             shutil.copyfile(COOKIES_PATH, tmp_cookies)
@@ -297,15 +297,28 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
     if glued:
         url = url[: 8 + glued.start()]
     url = _resolve_share_url(url)
-    # Step 1: 메타데이터 선조회
-    probe_opts = _base_ydl_opts(reel_id)
+    # Step 1: 메타데이터 선조회 (만료된 쿠키로 401/403 발생 시 쿠키 없이 자동 폴백)
+    use_cookies = os.path.isfile(COOKIES_PATH)
+    probe_opts = _base_ydl_opts(reel_id, use_cookies=use_cookies)
     try:
         with yt_dlp.YoutubeDL(probe_opts) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as e:
-        if "no video formats found" in str(e).lower() and "/p/" in url:
+        err_lower = str(e).lower()
+        if use_cookies and any(k in err_lower for k in ("401", "403", "login required", "cookies")):
+            logger.warning("Cookie-authenticated probe failed for %s; retrying without cookies", reel_id)
+            use_cookies = False
+            try:
+                with yt_dlp.YoutubeDL(_base_ydl_opts(reel_id, use_cookies=False)) as ydl:
+                    info = ydl.extract_info(url, download=False)
+            except Exception as e2:
+                if "no video formats found" in str(e2).lower() and "/p/" in url:
+                    return _fetch_instagram_photo_post(url, reel_id)
+                raise _classify_download_error(str(e2)) from e2
+        elif "no video formats found" in err_lower and "/p/" in url:
             return _fetch_instagram_photo_post(url, reel_id)
-        raise _classify_download_error(str(e)) from e
+        else:
+            raise _classify_download_error(str(e)) from e
 
     if not info:
         raise WorkerError("DOWNLOAD_FAILED", "영상 메타데이터를 가져오지 못했습니다.")
@@ -327,7 +340,7 @@ def download_and_compress_video(url: str, reel_id: str) -> dict:
     # Step 2: <=720p 우선 다운로드
     raw_template = f"/tmp/{reel_id}_raw.%(ext)s"
     dl_opts = {
-        **_base_ydl_opts(reel_id),
+        **_base_ydl_opts(reel_id, use_cookies=use_cookies),
         "outtmpl": raw_template,
         "format": (
             "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/"
